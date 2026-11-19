@@ -1,0 +1,23 @@
+.briefing {
+  margin-top: 12px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.icon {
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: #7dd3fc;
+}
+
+.text {
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: #e2e8f0;
+  margin: 0;
+}

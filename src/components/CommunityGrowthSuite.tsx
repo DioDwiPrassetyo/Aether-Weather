@@ -22,7 +22,8 @@ import {
   MapPin,
 } from 'lucide-react';
 import { CurrentWeatherResponse, UnitType } from '@/types/weather';
-import { Language } from '@/utils/i18n';
+import { Language, getTranslation } from '@/utils/i18n';
+import { getUiStrings } from '@/utils/uiLocales';
 import { wmoCodeToCondition, I18N } from '@/utils/weatherUtils';
 
 interface CommunityGrowthSuiteProps {
@@ -484,23 +485,18 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
   const ogImageUrl = `${originUrl}/api/og?city=${encodeURIComponent(current.name)}&country=${encodeURIComponent(current.sys.country)}&temp=${Math.round(current.main.temp)}&cond=${encodeURIComponent(I18N.translate(current.weather[0]?.description || 'clear sky'))}&humidity=${current.main.humidity}&wind=${Math.round(unit === 'metric' ? current.wind.speed * 3.6 : current.wind.speed * 1.609)}&unit=${unit}`;
   const shareableCityUrl = `${originUrl}/?city=${encodeURIComponent(current.name)}`;
 
+  const t = getTranslation(lang);
+  const ui = getUiStrings(lang);
+
   return (
-    <div className="glass-card adv-suite-card">
+    <div className="glass-card surface-level-2 adv-suite-card">
       <div className="adv-suite-header">
         <div className="adv-suite-title-group">
           <div className="adv-suite-eyebrow">
             <Sparkles size={13} color="#facc15" />
-            <span>
-              {lang === 'id'
-                ? 'ARSIP IKLIM HISTORIS, GAMIFIKASI & STUDIO EKOSISTEM WEB'
-                : 'HISTORICAL CLIMATE ARCHIVE, GAMIFICATION & ECOSYSTEM STUDIO'}
-            </span>
+            <span>{t.navExplore}</span>
           </div>
-          <h3 className="adv-suite-title">
-            {lang === 'id'
-              ? 'Mesin Waktu Iklim 50 Tahun, Kuis Kota Misteri & Widget Embed'
-              : '50-Year Climate Time Machine, Mystery City Trivia & Embed Studio'}
-          </h3>
+          <h3 className="adv-suite-title">{t.navExploreDesc}</h3>
         </div>
 
         <div className="adv-suite-tabs" role="tablist">
@@ -512,7 +508,7 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
             onClick={() => setActiveTab('timemachine')}
           >
             <History size={15} />
-            <span>{lang === 'id' ? 'Mesin Waktu Iklim' : 'Climate Time Machine'}</span>
+            <span>{ui.suiteTimeMachineTab}</span>
           </button>
           <button
             type="button"
@@ -522,7 +518,7 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
             onClick={() => setActiveTab('game')}
           >
             <Gamepad2 size={15} />
-            <span>{lang === 'id' ? 'Tebak Kota Misteri' : 'Mystery City Game'}</span>
+            <span>{ui.suiteMysteryGameTab}</span>
           </button>
           <button
             type="button"
@@ -532,7 +528,7 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
             onClick={() => setActiveTab('widget')}
           >
             <Code2 size={15} />
-            <span>{lang === 'id' ? 'Widget & Live OG' : 'Widget & Live OG'}</span>
+            <span>{ui.suiteWidgetTab}</span>
           </button>
         </div>
       </div>

@@ -192,7 +192,7 @@ export const QuickChips: React.FC<QuickChipsProps> = ({
             }
           >
             <Compass size={13} />
-            <span>{regionalData.regionName[lang]}</span>
+            <span>{regionalData.regionName[lang === 'id' || lang === 'ms' ? 'id' : 'en']}</span>
           </button>
 
           <button
@@ -225,7 +225,9 @@ export const QuickChips: React.FC<QuickChipsProps> = ({
               >
                 <span className="chip-city-name">{item.city}</span>
                 {item.tag ? (
-                  <span className="chip-climate-tag">{item.tag[lang]}</span>
+                  <span className="chip-climate-tag">
+                    {item.tag[lang === 'id' || lang === 'ms' ? 'id' : 'en']}
+                  </span>
                 ) : (
                   <span className="chip-country-code">{item.countryCode}</span>
                 )}

@@ -8,6 +8,7 @@ interface WeatherCanvasProps {
   isNight?: boolean;
   weatherId?: number;
   windSpeed?: number;
+  reducedMotion?: boolean;
 }
 
 export const WeatherCanvas: React.FC<WeatherCanvasProps> = ({
@@ -15,6 +16,7 @@ export const WeatherCanvas: React.FC<WeatherCanvasProps> = ({
   isNight = false,
   weatherId,
   windSpeed = 3.5,
+  reducedMotion = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -24,10 +26,11 @@ export const WeatherCanvas: React.FC<WeatherCanvasProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Check for reduced motion preference
+    // Check for reduced motion preference or Battery Saver toggle
     const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      reducedMotion ||
+      (typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
@@ -1557,7 +1560,7 @@ export const WeatherCanvas: React.FC<WeatherCanvasProps> = ({
       window.removeEventListener('deviceorientation', handleOrientation);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [theme, isNight, weatherId, windSpeed]);
+  }, [theme, isNight, weatherId, windSpeed, reducedMotion]);
 
   return <canvas ref={canvasRef} id="weather-canvas" className="weather-canvas" />;
 };

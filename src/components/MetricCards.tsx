@@ -26,6 +26,7 @@ interface MetricCardsProps {
   current: CurrentWeatherResponse;
   pollution: AirPollutionResponse | null;
   forecast: ForecastResponse | null;
+  actualUvIndex?: number | null;
   unit: UnitType;
   lang?: Language;
 }
@@ -34,6 +35,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({
   current,
   pollution,
   forecast,
+  actualUvIndex = null,
   unit,
   lang = 'id',
 }) => {
@@ -112,13 +114,39 @@ export const MetricCards: React.FC<MetricCardsProps> = ({
         : `${remH}h ${remM}m until sunrise`;
   }
 
-  // Estimate real-time UV Index from solar elevation & cloud cover
+  // Use live Open-Meteo UV Index when available, falling back to solar-elevation model
   const solarElevationFactor = isDaytime ? Math.sin(progress * Math.PI) : 0;
   const latFactor = Math.max(0.45, Math.cos((Math.abs(current.coord.lat) * Math.PI) / 180));
   const cloudTransmittance = 1 - (current.clouds.all / 100) * 0.68;
-  const estimatedUV = isDaytime
+  const fallbackUV = isDaytime
     ? Math.max(0, Math.round(11.5 * solarElevationFactor * latFactor * cloudTransmittance))
     : 0;
+  const estimatedUV =
+    actualUvIndex !== null && Number.isFinite(actualUvIndex)
+      ? Number(actualUvIndex.toFixed(1))
+      : fallbackUV;
+
+  const isIdOrMs = lang === 'id' || lang === 'ms';
+  const windKmhForPhysics =
+    unit === 'metric' ? current.wind.speed * 3.6 : current.wind.speed * 1.60934;
+  const compassFlutterAmp =
+    windKmhForPhysics >= 45
+      ? 12
+      : windKmhForPhysics >= 28
+      ? 8
+      : windKmhForPhysics >= 14
+      ? 4.5
+      : windKmhForPhysics >= 5
+      ? 2.2
+      : 0.8;
+  const compassFlutterDur =
+    windKmhForPhysics >= 45
+      ? 1.15
+      : windKmhForPhysics >= 28
+      ? 1.65
+      : windKmhForPhysics >= 14
+      ? 2.4
+      : 3.6;
 
   const angle = Math.PI - progress * Math.PI;
   const dotX = (80 + 70 * Math.cos(angle)).toFixed(1);
@@ -150,13 +178,19 @@ export const MetricCards: React.FC<MetricCardsProps> = ({
         <div className="metric-body wind-body">
           <div className="compass-container">
             <div className="compass-dial">
-              <span className="compass-point n">U</span>
-              <span className="compass-point e">T</span>
+              <span className="compass-point n">{isIdOrMs ? 'U' : 'N'}</span>
+              <span className="compass-point e">{isIdOrMs ? 'T' : 'E'}</span>
               <span className="compass-point s">S</span>
-              <span className="compass-point w">B</span>
+              <span className="compass-point w">{isIdOrMs ? 'B' : 'W'}</span>
               <div
-                className="compass-arrow"
-                style={{ transform: `rotate(${current.wind.deg || 0}deg)` }}
+                className="compass-arrow compass-arrow-live"
+                style={
+                  {
+                    '--wind-deg': `${current.wind.deg || 0}deg`,
+                    '--flutter-amp': `${compassFlutterAmp}deg`,
+                    '--flutter-dur': `${compassFlutterDur}s`,
+                  } as React.CSSProperties
+                }
               >
                 <div className="arrow-pointer"></div>
               </div>
@@ -276,11 +310,19 @@ export const MetricCards: React.FC<MetricCardsProps> = ({
             <svg className="sun-arc-svg" viewBox="0 0 160 80">
               <path d="M 10 75 A 70 70 0 0 1 150 75" className="arc-bg" />
               <path d="M 10 75 A 70 70 0 0 1 150 75" className="arc-progress" />
+              {isDaytime && (
+                <circle
+                  cx={dotX}
+                  cy={dotY}
+                  r="11"
+                  className="sun-dot-halo"
+                />
+              )}
               <circle
                 cx={dotX}
                 cy={dotY}
                 r="6"
-                className="sun-dot"
+                className="sun-dot sun-dot-animated"
                 style={{ opacity: isDaytime ? 1 : 0.35 }}
               />
             </svg>

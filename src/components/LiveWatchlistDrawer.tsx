@@ -1,0 +1,117 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Star, X } from 'lucide-react';
+import { FavoriteLocation, UnitType } from '@/types/weather';
+import { Language } from '@/utils/i18n';
+import { getUiStrings } from '@/utils/uiLocales';
+import { fetchWatchlistWeather, WatchlistWeatherItem } from '@/utils/extendedWeatherApi';
+import { MiniWeatherIcon } from '@/components/WeatherIcons';
+import styles from './LiveWatchlistDrawer.module.css';
+
+interface LiveWatchlistDrawerProps {
+  favorites: FavoriteLocation[];
+  currentCity: string;
+  unit: UnitType;
+  lang: Language;
+  onSelectCity: (city: string, lat?: number, lon?: number) => void;
+  onRemoveFavorite: (city: string) => void;
+}
+
+export const LiveWatchlistDrawer: React.FC<LiveWatchlistDrawerProps> = ({
+  favorites,
+  currentCity,
+  unit,
+  lang,
+  onSelectCity,
+  onRemoveFavorite,
+}) => {
+  const [liveItems, setLiveItems] = useState<WatchlistWeatherItem[]>([]);
+  const ui = getUiStrings(lang);
+  const unitSym = unit === 'metric' ? '°C' : '°F';
+
+  useEffect(() => {
+    if (favorites.length === 0) {
+      setLiveItems([]);
+      return;
+    }
+    const controller = new AbortController();
+    void fetchWatchlistWeather(favorites, unit, controller.signal).then((res) => {
+      if (!controller.signal.aborted && res.length > 0) {
+        setLiveItems(res);
+      }
+    });
+    return () => controller.abort();
+  }, [favorites, unit]);
+
+  if (favorites.length === 0) return null;
+
+  const displayItems = favorites.map((fav) => {
+    const live = liveItems.find((item) => item.city.toLowerCase() === fav.city.toLowerCase());
+    return {
+      ...fav,
+      temp: live?.temp ?? null,
+      weatherId: live?.weatherId ?? 800,
+      isNight: live?.isNight ?? false,
+      localTime: live?.localTime ?? '--:--',
+    };
+  });
+
+  return (
+    <section className={styles.section} aria-label={ui.watchlistTitle}>
+      <div className={styles.headerRow}>
+        <div className={styles.titleGroup}>
+          <Star size={12} color="#facc15" fill="#facc15" aria-hidden="true" />
+          <span>{ui.watchlistTitle}</span>
+          <span className={styles.countPill}>{favorites.length}</span>
+        </div>
+      </div>
+
+      <div className={styles.strip} role="list">
+        {displayItems.map((item) => {
+          const isActive = item.city.toLowerCase() === currentCity.toLowerCase();
+          return (
+            <div
+              key={`${item.city}-${item.lat}-${item.lon}`}
+              role="listitem"
+              className={`${styles.card} ${isActive ? styles.cardActive : ''}`}
+              onClick={() => onSelectCity(item.city, item.lat, item.lon)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectCity(item.city, item.lat, item.lon);
+                }
+              }}
+              tabIndex={0}
+            >
+              <MiniWeatherIcon weatherId={item.weatherId} isNight={item.isNight} size={22} />
+              <div className={styles.cardInfo}>
+                <span className={styles.cityName}>{item.city}</span>
+                <span className={styles.metaRow}>
+                  <span>{item.country}</span>
+                  <span>&bull;</span>
+                  <span>{item.localTime}</span>
+                </span>
+              </div>
+              <span className={styles.tempVal}>
+                {item.temp !== null ? `${item.temp}${unitSym}` : '--'}
+              </span>
+              <button
+                type="button"
+                className={styles.removeBtn}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRemoveFavorite(item.city);
+                }}
+                aria-label={`${ui.watchlistManage} ${item.city}`}
+                title={ui.watchlistManage}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};

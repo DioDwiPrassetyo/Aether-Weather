@@ -491,7 +491,10 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
 
               {/* Wind curve */}
               <path
+                key={`wind-${windPathD.slice(0, 24)}`}
                 d={windPathD}
+                pathLength={100}
+                className="svg-stroke-draw"
                 fill="none"
                 stroke="#10b981"
                 strokeWidth="3"
@@ -589,7 +592,10 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
 
               {/* Primary Actual Temperature Curve (solid glowing cyan) */}
               <path
+                key={`temp-${tempPathD.slice(0, 24)}`}
                 d={tempPathD}
+                pathLength={100}
+                className="svg-stroke-draw"
                 fill="none"
                 stroke="#38bdf8"
                 strokeWidth="3.2"

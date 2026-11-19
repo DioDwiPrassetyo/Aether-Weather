@@ -812,7 +812,7 @@ export const WeatherAdvisor: React.FC<WeatherAdvisorProps> = ({
           </div>
         </div>
         <span className={`advisor-badge advisor-readiness-pill status-${readinessStatus.cls}`}>
-          {readinessScore}% &bull; {readinessStatus[lang]}
+          {readinessScore}% &bull; {readinessStatus[lang === 'id' || lang === 'ms' ? 'id' : 'en']}
         </span>
       </div>
 
@@ -832,15 +832,18 @@ export const WeatherAdvisor: React.FC<WeatherAdvisorProps> = ({
           </span>
         </div>
         <div className="advisor-gear-grid">
-          {gearChecklist.map((gear) => (
-            <div key={gear.id} className={`advisor-gear-chip priority-${gear.priority}`}>
-              <span className="gear-chip-icon">{gear.icon}</span>
-              <div className="gear-chip-text">
-                <span className="gear-chip-label">{gear.label[lang]}</span>
-                <strong className="gear-chip-val">{gear.stateText[lang]}</strong>
+          {gearChecklist.map((gear) => {
+            const lk = lang === 'id' || lang === 'ms' ? 'id' : 'en';
+            return (
+              <div key={gear.id} className={`advisor-gear-chip priority-${gear.priority}`}>
+                <span className="gear-chip-icon">{gear.icon}</span>
+                <div className="gear-chip-text">
+                  <span className="gear-chip-label">{gear.label[lk]}</span>
+                  <strong className="gear-chip-val">{gear.stateText[lk]}</strong>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -889,42 +892,47 @@ export const WeatherAdvisor: React.FC<WeatherAdvisorProps> = ({
 
       {/* Cards Grid */}
       <div className="advisor-grid">
-        {filteredCards.map((card) => (
-          <div key={card.id} className={`advisor-item status-${card.status}`}>
-            <div className="advisor-item-header">
-              <div className="advisor-item-cat">
-                <span className="advisor-icon-box">{card.icon}</span>
-                <span className="advisor-cat-name">{card.categoryLabel[lang]}</span>
+        {filteredCards.map((card) => {
+          const lk = lang === 'id' || lang === 'ms' ? 'id' : 'en';
+          return (
+            <div key={card.id} className={`advisor-item status-${card.status}`}>
+              <div className="advisor-item-header">
+                <div className="advisor-item-cat">
+                  <span className="advisor-icon-box">{card.icon}</span>
+                  <span className="advisor-cat-name">{card.categoryLabel[lk]}</span>
+                </div>
+                <span className={`advisor-pill advisor-pill-${card.status}`}>
+                  {card.badge[lk]}
+                </span>
               </div>
-              <span className={`advisor-pill advisor-pill-${card.status}`}>
-                {card.badge[lang]}
-              </span>
-            </div>
 
-            <div className="advisor-item-body">
-              <h4 className="advisor-title">{card.title[lang]}</h4>
-              <p className="advisor-desc">{card.desc[lang]}</p>
-            </div>
+              <div className="advisor-item-body">
+                <h4 className="advisor-title">{card.title[lk]}</h4>
+                <p className="advisor-desc">{card.desc[lk]}</p>
+              </div>
 
-            <div className="advisor-item-footer">
-              <span className="advisor-footer-label">{card.metricLabel[lang]}</span>
-              <strong className="advisor-footer-val">{card.metricValue[lang]}</strong>
+              <div className="advisor-item-footer">
+                <span className="advisor-footer-label">{card.metricLabel[lk]}</span>
+                <strong className="advisor-footer-val">{card.metricValue[lk]}</strong>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Action Protocol (shown across all tabs so space is richly utilized without stretching cards) */}
       <div className="advisor-category-protocol">
         <div className="protocol-header">
           <CheckCircle2 size={15} color="#38bdf8" />
-          <span>{categoryActionSteps[selectedTab].title[lang]}</span>
+          <span>
+            {categoryActionSteps[selectedTab].title[lang === 'id' || lang === 'ms' ? 'id' : 'en']}
+          </span>
         </div>
         <div className="protocol-steps-list">
           {categoryActionSteps[selectedTab].steps.map((step, idx) => (
             <div key={idx} className="protocol-step-item">
               <span className="protocol-step-num">{idx + 1}</span>
-              <p>{step[lang]}</p>
+              <p>{step[lang === 'id' || lang === 'ms' ? 'id' : 'en']}</p>
             </div>
           ))}
         </div>

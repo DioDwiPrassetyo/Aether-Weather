@@ -39,7 +39,8 @@ import {
   AirPollutionResponse,
   UnitType,
 } from '@/types/weather';
-import { Language } from '@/utils/i18n';
+import { Language, getTranslation } from '@/utils/i18n';
+import { getUiStrings } from '@/utils/uiLocales';
 import { getCardinalDirection } from '@/utils/weatherUtils';
 import { getMoonPhase } from '@/utils/astronomyUtils';
 import {
@@ -907,31 +908,22 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
     (checkedTotal / Math.max(1, travelIntelligence.items.length)) * 100
   );
 
+  const t = getTranslation(lang);
+  const ui = getUiStrings(lang);
+
   return (
-    <div className="glass-card adv-suite-card">
+    <div className="glass-card surface-level-2 adv-suite-card">
       {/* Header & Pillar B Module Switcher */}
       <div className="adv-suite-header">
         <div className="adv-suite-title-group">
           <div className="adv-suite-eyebrow">
             <Sparkles size={13} color="#38bdf8" />
-            <span>
-              {mode === 'travel'
-                ? lang === 'id'
-                  ? 'PERENCANAAN PERJALANAN & PROTOKOL BUSANA CERDAS'
-                  : 'SMART TRAVEL ITINERARY & PACKING PROTOCOL'
-                : lang === 'id'
-                  ? 'INTELIJEN OPERASIONAL & SAINS ATMOSFER'
-                  : 'OPERATIONAL INTELLIGENCE & ATMOSPHERIC SCIENCE'}
-            </span>
+            <span>{mode === 'travel' ? t.navTravel : t.navOperational}</span>
           </div>
           <h3 className="adv-suite-title">
             {mode === 'travel'
-              ? lang === 'id'
-                ? `Asisten Perjalanan, Checklist Koper & Waktu Berangkat — ${current.name}`
-                : `Smart Travel Assistant, Packing Checklist & Departure Window — ${current.name}`
-              : lang === 'id'
-                ? 'Konsol Telemetri Penerbangan Drone, Kelautan & Sirine Peringatan Dini'
-                : 'UAV Aviation, Marine Hydrograph & Early Warning Telemetry Console'}
+              ? `${t.navTravelDesc} — ${current.name}`
+              : t.navOperationalDesc}
           </h3>
         </div>
 
@@ -945,7 +937,7 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
               onClick={() => setActiveTab('drone')}
             >
               <Plane size={15} />
-              <span>{lang === 'id' ? 'Aviasi & Drone' : 'Drone & Aviation'}</span>
+              <span>{ui.suiteDroneTab}</span>
             </button>
             <button
               type="button"
@@ -955,7 +947,7 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
               onClick={() => setActiveTab('marine')}
             >
               <Waves size={15} />
-              <span>{lang === 'id' ? 'Laut & Pasang Surut' : 'Marine & Tides'}</span>
+              <span>{ui.suiteMarineTab}</span>
             </button>
             {mode === 'all' && (
               <button
@@ -966,7 +958,7 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
                 onClick={() => setActiveTab('travel')}
               >
                 <Briefcase size={15} />
-                <span>{lang === 'id' ? 'Asisten Packing' : 'Smart Packing'}</span>
+                <span>{ui.suitePackingTab}</span>
               </button>
             )}
             <button
@@ -977,7 +969,7 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
               onClick={() => setActiveTab('siren')}
             >
               <Siren size={15} />
-              <span>{lang === 'id' ? 'Radar & Sirine Dini' : 'Nowcast & Siren'}</span>
+              <span>{ui.suiteSirenTab}</span>
             </button>
           </div>
         )}

@@ -60,14 +60,26 @@ export async function fetchCurrentWeather(
   unit: UnitType,
   signal?: AbortSignal
 ): Promise<CurrentWeatherResponse> {
-  const apiKey = getApiKey();
+  const isBrowser = typeof window !== 'undefined';
   let url = '';
-  if (target.city) {
-    url = `${BASE_URL}/weather?q=${encodeURIComponent(target.city)}&appid=${apiKey}&units=${unit}`;
-  } else if (target.lat !== undefined && target.lon !== undefined) {
-    url = `${BASE_URL}/weather?lat=${target.lat}&lon=${target.lon}&appid=${apiKey}&units=${unit}`;
+
+  if (isBrowser) {
+    if (target.city) {
+      url = `/api/weather?type=current&city=${encodeURIComponent(target.city)}&unit=${unit}`;
+    } else if (target.lat !== undefined && target.lon !== undefined) {
+      url = `/api/weather?type=current&lat=${target.lat}&lon=${target.lon}&unit=${unit}`;
+    } else {
+      throw new Error('Parameter pencarian cuaca tidak valid.');
+    }
   } else {
-    throw new Error('Parameter pencarian cuaca tidak valid.');
+    const apiKey = getApiKey();
+    if (target.city) {
+      url = `${BASE_URL}/weather?q=${encodeURIComponent(target.city)}&appid=${apiKey}&units=${unit}`;
+    } else if (target.lat !== undefined && target.lon !== undefined) {
+      url = `${BASE_URL}/weather?lat=${target.lat}&lon=${target.lon}&appid=${apiKey}&units=${unit}`;
+    } else {
+      throw new Error('Parameter pencarian cuaca tidak valid.');
+    }
   }
 
   const res = await fetch(url, { signal });
@@ -86,8 +98,10 @@ export async function fetchForecastData(
   unit: UnitType,
   signal?: AbortSignal
 ): Promise<ForecastResponse> {
-  const apiKey = getApiKey();
-  const url = `${BASE_URL}/forecast?lat=${lat}&lon=${lon}&appid=${apiKey}&units=${unit}`;
+  const url =
+    typeof window !== 'undefined'
+      ? `/api/weather?type=forecast&lat=${lat}&lon=${lon}&unit=${unit}`
+      : `${BASE_URL}/forecast?lat=${lat}&lon=${lon}&appid=${getApiKey()}&units=${unit}`;
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error('Gagal memuat data prakiraan.');
   return res.json();
@@ -366,9 +380,11 @@ export async function fetchAirPollutionData(
   lon: number,
   signal?: AbortSignal
 ): Promise<AirPollutionResponse | null> {
-  const apiKey = API_KEY;
-  if (!apiKey) return null;
-  const url = `${BASE_URL}/air_pollution?lat=${lat}&lon=${lon}&appid=${apiKey}`;
+  const isBrowser = typeof window !== 'undefined';
+  if (!isBrowser && !API_KEY) return null;
+  const url = isBrowser
+    ? `/api/weather?type=pollution&lat=${lat}&lon=${lon}`
+    : `${BASE_URL}/air_pollution?lat=${lat}&lon=${lon}&appid=${API_KEY}`;
   try {
     const res = await fetch(url, { signal });
     if (signal?.aborted) throw new DOMException('Request aborted.', 'AbortError');
@@ -386,8 +402,10 @@ export async function searchGeocoding(
   signal?: AbortSignal
 ): Promise<GeocodingResult[]> {
   if (!query || query.length < 2) return [];
-  const apiKey = getApiKey();
-  const url = `${GEO_URL}/direct?q=${encodeURIComponent(query)}&limit=5&appid=${apiKey}`;
+  const url =
+    typeof window !== 'undefined'
+      ? `/api/weather?type=geocode&q=${encodeURIComponent(query)}`
+      : `${GEO_URL}/direct?q=${encodeURIComponent(query)}&limit=5&appid=${getApiKey()}`;
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`Gagal mencari lokasi: ${res.statusText}`);
   return res.json();

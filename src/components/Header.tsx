@@ -11,14 +11,16 @@ import {
   RefreshCw,
   Globe,
   ArrowRightLeft,
-  Share2,
   History,
   Trash2,
   Mic,
   Bell,
   BellRing,
   Check,
-  Sparkles,
+  SlidersHorizontal,
+  BatteryCharging,
+  Download,
+  Command,
 } from 'lucide-react';
 import { GeocodingResult, UnitType } from '@/types/weather';
 import {
@@ -27,6 +29,7 @@ import {
   getLanguageMeta,
   getTranslation,
 } from '@/utils/i18n';
+import { getUiStrings } from '@/utils/uiLocales';
 import { searchGeocoding } from '@/utils/weatherUtils';
 import {
   WeatherAlertPreferences,
@@ -48,6 +51,38 @@ export interface RecentSearchItem {
   lon: number;
 }
 
+const DISCOVERY_PRESETS: Record<'global' | 'regional' | 'climate', { city: string; cc: string }[]> = {
+  global: [
+    { city: 'Tokyo', cc: 'JP' },
+    { city: 'London', cc: 'GB' },
+    { city: 'New York', cc: 'US' },
+    { city: 'Singapore', cc: 'SG' },
+    { city: 'Paris', cc: 'FR' },
+    { city: 'Dubai', cc: 'AE' },
+    { city: 'Seoul', cc: 'KR' },
+    { city: 'Sydney', cc: 'AU' },
+  ],
+  regional: [
+    { city: 'Jakarta', cc: 'ID' },
+    { city: 'Bandung', cc: 'ID' },
+    { city: 'Surabaya', cc: 'ID' },
+    { city: 'Denpasar', cc: 'ID' },
+    { city: 'Yogyakarta', cc: 'ID' },
+    { city: 'Kuala Lumpur', cc: 'MY' },
+    { city: 'Bangkok', cc: 'TH' },
+    { city: 'Taipei', cc: 'TW' },
+  ],
+  climate: [
+    { city: 'Reykjavik', cc: 'IS' },
+    { city: 'Sapporo', cc: 'JP' },
+    { city: 'Zermatt', cc: 'CH' },
+    { city: 'Tromsø', cc: 'NO' },
+    { city: 'Cairo', cc: 'EG' },
+    { city: 'Manaus', cc: 'BR' },
+    { city: 'Wellington', cc: 'NZ' },
+  ],
+};
+
 interface HeaderProps {
   unit: UnitType;
   onUnitChange: (unit: UnitType) => void;
@@ -66,7 +101,12 @@ interface HeaderProps {
   onRemoveRecent: (name: string) => void;
   onClearRecent: () => void;
   onOpenComparison: () => void;
-  onOpenShare: () => void;
+  onOpenShare?: () => void;
+  onOpenCommandPalette?: () => void;
+  batterySaver?: boolean;
+  onToggleBatterySaver?: () => void;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
   onShowToast?: (msg: string, type?: 'info' | 'success' | 'error') => void;
   weatherId?: number;
   isNight?: boolean;
@@ -91,7 +131,11 @@ export const Header: React.FC<HeaderProps> = ({
   onRemoveRecent,
   onClearRecent,
   onOpenComparison,
-  onOpenShare,
+  onOpenCommandPalette,
+  batterySaver = false,
+  onToggleBatterySaver,
+  canInstallPwa = false,
+  onInstallPwa,
   onShowToast,
   weatherId = 800,
   isNight = false,
@@ -100,6 +144,7 @@ export const Header: React.FC<HeaderProps> = ({
   const currentLang = lang || 'id';
   const currentLangMeta = getLanguageMeta(currentLang);
   const t = getTranslation(currentLang);
+  const ui = getUiStrings(currentLang);
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<GeocodingResult[]>([]);
   const [searchError, setSearchError] = useState('');
@@ -107,6 +152,8 @@ export const Header: React.FC<HeaderProps> = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [showAlertSettings, setShowAlertSettings] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
+  const [showControlCenter, setShowControlCenter] = useState(false);
+  const [discoveryTab, setDiscoveryTab] = useState<'global' | 'regional' | 'climate'>('global');
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [isListening, setIsListening] = useState(false);
@@ -127,6 +174,7 @@ export const Header: React.FC<HeaderProps> = ({
   const geocodeRequestRef = useRef(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
+  const controlCenterRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<any>(null);
 
   // Check speech recognition & notification support on mount
@@ -274,6 +322,9 @@ export const Header: React.FC<HeaderProps> = ({
       if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
         setShowLangMenu(false);
       }
+      if (controlCenterRef.current && !controlCenterRef.current.contains(e.target as Node)) {
+        setShowControlCenter(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -402,7 +453,7 @@ export const Header: React.FC<HeaderProps> = ({
     setShowLangMenu((prev) => !prev);
   };
 
-  const shouldShowRecent = isInputFocused && !query.trim() && recentSearches.length > 0;
+  const shouldShowDiscovery = isInputFocused && !query.trim();
 
   return (
     <header className="app-header">
@@ -434,16 +485,17 @@ export const Header: React.FC<HeaderProps> = ({
               setIsInputFocused(true);
               if (suggestions.length > 0) setShowSuggestions(true);
             }}
-            aria-label={currentLang === 'id' ? 'Cari kota' : 'Search city'}
+            aria-label={t.searchPlaceholder}
             aria-autocomplete="list"
-            aria-expanded={showSuggestions}
+            aria-expanded={showSuggestions || shouldShowDiscovery}
             aria-controls="city-suggestions"
-            placeholder={t.searchPlaceholder}
+            placeholder={ui.quickSearchHint}
             autoComplete="off"
             spellCheck="false"
           />
           {query && (
             <button
+              type="button"
               className="clear-search-btn"
               onClick={() => {
                 setQuery('');
@@ -451,29 +503,47 @@ export const Header: React.FC<HeaderProps> = ({
                 inputRef.current?.focus();
               }}
               title={t.clearSearchTooltip}
+              aria-label={t.clearSearchTooltip}
             >
               <X size={16} />
             </button>
           )}
+
+          {onOpenCommandPalette && !query && (
+            <button
+              type="button"
+              className="cmd-k-trigger-btn"
+              onClick={onOpenCommandPalette}
+              title="Command Palette (Ctrl+K)"
+              aria-label="Open Command Palette"
+            >
+              <Command size={12} />
+              <span>K</span>
+            </button>
+          )}
+
           {/* Voice Search Button */}
-          <button
-            type="button"
-            className={`voice-search-btn ${isListening ? 'listening' : ''}`}
-            onClick={handleVoiceSearch}
-            title={isListening ? t.voiceSearchListening : t.voiceSearchTooltip}
-            aria-label="Pencarian Suara"
-          >
-            {isListening ? (
-              <span className="mic-wave-container">
-                <Mic size={17} color="#ef4444" />
-                <span className="mic-pulse-ring"></span>
-              </span>
-            ) : (
-              <Mic size={17} />
-            )}
-          </button>
+          {hasVoiceSupport && (
+            <button
+              type="button"
+              className={`voice-search-btn ${isListening ? 'listening' : ''}`}
+              onClick={handleVoiceSearch}
+              title={isListening ? t.voiceSearchListening : t.voiceSearchTooltip}
+              aria-label={t.voiceSearchTooltip}
+            >
+              {isListening ? (
+                <span className="mic-wave-container">
+                  <Mic size={17} color="#ef4444" />
+                  <span className="mic-pulse-ring"></span>
+                </span>
+              ) : (
+                <Mic size={17} />
+              )}
+            </button>
+          )}
 
           <button
+            type="button"
             className="gps-btn"
             onClick={handleGpsClick}
             title={t.gpsTooltip}
@@ -484,47 +554,98 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
 
-        {/* Recent Searches Dropdown */}
-        {shouldShowRecent && (
-          <div className="autocomplete-list recent-searches-list">
-            <div className="recent-list-header">
-              <span className="recent-list-title">
-                <History size={14} color="#38bdf8" /> {t.recentSearchesTitle}
-              </span>
-              <button className="clear-history-btn" onClick={onClearRecent} title={t.clearHistory}>
-                <Trash2 size={12} /> {t.clearHistory}
-              </button>
-            </div>
-
-            {recentSearches.map((item, idx) => (
-              <div
-                key={`${item.lat}-${item.lon}-${idx}`}
-                className="autocomplete-item recent-item"
-                onClick={() => {
-                  setQuery(item.name);
-                  setIsInputFocused(false);
-                  onSelectRecent(item);
-                }}
-              >
-                <div className="item-left">
-                  <History size={15} color="#94a3b8" />
-                  <span className="item-city">{item.name}</span>
-                </div>
-                <div className="recent-item-right">
-                  <span className="item-country">{item.country}</span>
+        {/* Integrated Search Discovery & Recent Searches Dropdown (Replaces Standalone QuickChips Bar) */}
+        {shouldShowDiscovery && (
+          <div className="autocomplete-list recent-searches-list discovery-dropdown">
+            {recentSearches.length > 0 && (
+              <>
+                <div className="recent-list-header">
+                  <span className="recent-list-title">
+                    <History size={13} color="#38bdf8" /> {t.recentSearchesTitle}
+                  </span>
                   <button
-                    className="remove-recent-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRemoveRecent(item.name);
-                    }}
-                    title="Hapus item ini"
+                    type="button"
+                    className="clear-history-btn"
+                    onClick={onClearRecent}
+                    title={t.clearHistory}
                   >
-                    <X size={13} />
+                    <Trash2 size={12} /> {t.clearHistory}
                   </button>
                 </div>
+
+                {recentSearches.slice(0, 4).map((item, idx) => (
+                  <div
+                    key={`${item.lat}-${item.lon}-${idx}`}
+                    className="autocomplete-item recent-item"
+                    onClick={() => {
+                      setQuery(item.name);
+                      setIsInputFocused(false);
+                      onSelectRecent(item);
+                    }}
+                  >
+                    <div className="item-left">
+                      <History size={14} color="#94a3b8" />
+                      <span className="item-city">{item.name}</span>
+                    </div>
+                    <div className="recent-item-right">
+                      <span className="item-country">{item.country}</span>
+                      <button
+                        type="button"
+                        className="remove-recent-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRemoveRecent(item.name);
+                        }}
+                        aria-label={`Remove ${item.name}`}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+
+            <div className="discovery-section">
+              <div className="discovery-tabs" role="tablist">
+                {(
+                  [
+                    ['global', ui.popularCitiesTab],
+                    ['regional', ui.regionalCitiesTab],
+                    ['climate', ui.climateZonesTab],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={discoveryTab === key}
+                    className={`discovery-tab-btn ${discoveryTab === key ? 'active' : ''}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setDiscoveryTab(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-            ))}
+              <div className="discovery-chips-grid">
+                {DISCOVERY_PRESETS[discoveryTab].map((preset) => (
+                  <button
+                    key={preset.city}
+                    type="button"
+                    className="discovery-city-chip"
+                    onClick={() => {
+                      setQuery(preset.city);
+                      setIsInputFocused(false);
+                      onSearch(preset.city);
+                    }}
+                  >
+                    <span>{preset.city}</span>
+                    <span className="discovery-cc">{preset.cc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
@@ -560,48 +681,47 @@ export const Header: React.FC<HeaderProps> = ({
         )}
         {(isSearching || searchError) && (
           <div className="search-status" role="status" aria-live="polite">
-            {isSearching
-              ? currentLang === 'id'
-                ? 'Mencari lokasi...'
-                : 'Searching locations...'
-              : searchError}
+            {isSearching ? ui.searchingLocations : searchError}
           </div>
         )}
       </div>
 
-      {/* Header Controls */}
+      {/* Streamlined Header Controls (Bookmark • Unit • Language • Control Center) */}
       <div className="header-controls">
-        {/* Procedural Ambient Sound Engine */}
-        <AmbientSoundEngine
-          weatherId={weatherId}
-          isNight={isNight}
-          windSpeedKmh={windSpeedKmh}
-          lang={currentLang}
-        />
-
-        {/* Browser Notifications Toggle */}
+        {/* Bookmark Favorite (Watchlist) */}
         <button
-          className={`control-btn notif-toggle-btn ${notifState.active ? 'active' : ''}`}
-          onClick={() => {
-            if (notifState.active) {
-              setShowAlertSettings((open) => !open);
-            } else {
-              void handleToggleNotifications();
-            }
-          }}
-          title={notifState.active ? t.notificationsEnabled : t.notificationsTooltip}
-          aria-label={
-            currentLang === 'id' ? 'Pengaturan notifikasi cuaca' : 'Weather notification settings'
-          }
-          aria-expanded={showAlertSettings}
-          aria-controls="alert-notification-settings"
+          type="button"
+          className={`control-btn ${isFavorite ? 'active' : ''}`}
+          onClick={onToggleFavorite}
+          title={isFavorite ? t.favoriteRemoveTooltip : t.favoriteAddTooltip}
+          aria-label={isFavorite ? t.favoriteRemoveTooltip : t.favoriteAddTooltip}
         >
-          {notifState.active ? (
-            <BellRing size={16} color="#38bdf8" />
-          ) : (
-            <Bell size={16} />
-          )}
+          {isFavorite ? <BookmarkCheck size={17} color="#facc15" /> : <Bookmark size={17} />}
         </button>
+
+        {/* Temperature Unit Toggle (°C / °F) */}
+        <div className="unit-toggle" role="radiogroup" aria-label={ui.unitLabel}>
+          <button
+            type="button"
+            className={`unit-btn ${unit === 'metric' ? 'active' : ''}`}
+            onClick={() => onUnitChange('metric')}
+            role="radio"
+            aria-checked={unit === 'metric'}
+            aria-label="Celsius"
+          >
+            °C
+          </button>
+          <button
+            type="button"
+            className={`unit-btn ${unit === 'imperial' ? 'active' : ''}`}
+            onClick={() => onUnitChange('imperial')}
+            role="radio"
+            aria-checked={unit === 'imperial'}
+            aria-label="Fahrenheit"
+          >
+            °F
+          </button>
+        </div>
 
         {/* Multi-Language Switcher (12 World Languages) */}
         <div className="lang-menu-wrapper" ref={langMenuRef}>
@@ -610,7 +730,7 @@ export const Header: React.FC<HeaderProps> = ({
             className={`control-btn lang-toggle-btn ${showLangMenu ? 'active' : ''}`}
             onClick={toggleLanguage}
             title={`${currentLangMeta.flag} ${currentLangMeta.nativeName}`}
-            aria-label="Change display language"
+            aria-label={ui.languageLabel}
             aria-expanded={showLangMenu}
             aria-haspopup="listbox"
           >
@@ -619,7 +739,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {showLangMenu && (
-            <div className="lang-popover-menu" role="listbox" aria-label="Select Language">
+            <div className="lang-popover-menu" role="listbox" aria-label={ui.languageLabel}>
               <div className="lang-popover-grid">
                 {SUPPORTED_LANGUAGES.map((item) => {
                   const isCurrentEffective = item.code === currentLang;
@@ -649,69 +769,138 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        {/* City Comparison Button */}
-        <button
-          className="control-btn compare-nav-btn"
-          onClick={onOpenComparison}
-          title={t.compareButton}
-          aria-label={t.compareButton}
-        >
-          <ArrowRightLeft size={16} />
-          <span className="control-btn-text">{t.compareButton}</span>
-        </button>
-
-        {/* Share Button */}
-        <button
-          className="control-btn nav-card-export-btn"
-          onClick={onOpenShare}
-          title={t.shareWeather}
-          aria-label={t.shareWeather}
-        >
-          <Share2 size={16} />
-          <span className="control-btn-text">{t.shareWeather}</span>
-        </button>
-
-        {/* Temperature Unit Toggle (°C / °F) */}
-        <div className="unit-toggle" role="radiogroup" aria-label="Temperature Unit">
+        {/* Unified Control Center Popover (Audio, Alerts, Battery Saver, Compare, Refresh, Install PWA) */}
+        <div className="control-center-wrapper" ref={controlCenterRef}>
           <button
-            className={`unit-btn ${unit === 'metric' ? 'active' : ''}`}
-            onClick={() => onUnitChange('metric')}
-            role="radio"
-            aria-checked={unit === 'metric'}
-            aria-label={currentLang === 'id' ? 'Celsius' : 'Celsius'}
+            type="button"
+            className={`control-btn control-center-btn ${showControlCenter ? 'active' : ''}`}
+            onClick={() => setShowControlCenter((open) => !open)}
+            title={ui.controlCenter}
+            aria-label={ui.controlCenter}
+            aria-expanded={showControlCenter}
           >
-            °C
+            <SlidersHorizontal size={16} />
+            {(notifState.active || batterySaver) && <span className="control-active-dot" />}
           </button>
-          <button
-            className={`unit-btn ${unit === 'imperial' ? 'active' : ''}`}
-            onClick={() => onUnitChange('imperial')}
-            role="radio"
-            aria-checked={unit === 'imperial'}
-            aria-label={currentLang === 'id' ? 'Fahrenheit' : 'Fahrenheit'}
+
+          {/* Keep mounted while hidden so AmbientSoundEngine audio keeps playing smoothly */}
+          <div
+            className={`control-center-popover ${showControlCenter ? 'open' : 'closed'}`}
+            aria-hidden={!showControlCenter}
           >
-            °F
-          </button>
+            <div className="cc-header">
+              <span>{ui.controlCenter}</span>
+              <button
+                type="button"
+                className="cc-refresh-btn"
+                onClick={() => {
+                  onRefresh();
+                }}
+                title={t.refreshTooltip}
+                aria-label={t.refreshTooltip}
+              >
+                <RefreshCw size={13} className={isLoading ? 'spinning' : ''} />
+              </button>
+            </div>
+
+            {/* Ambient Sound Engine */}
+            <div className="cc-row">
+              <span className="cc-row-label">{ui.soundscape}</span>
+              <AmbientSoundEngine
+                weatherId={weatherId}
+                isNight={isNight}
+                windSpeedKmh={windSpeedKmh}
+                lang={currentLang}
+              />
+            </div>
+
+            {/* Battery Saver / Reduced Motion */}
+            {onToggleBatterySaver && (
+              <button
+                type="button"
+                className={`cc-action-row ${batterySaver ? 'active' : ''}`}
+                onClick={onToggleBatterySaver}
+                aria-pressed={batterySaver}
+              >
+                <div className="cc-action-left">
+                  <BatteryCharging size={15} color={batterySaver ? '#34d399' : '#94a3b8'} />
+                  <div>
+                    <div className="cc-action-title">{ui.batterySaver}</div>
+                    <div className="cc-action-sub">{ui.batterySaverDesc}</div>
+                  </div>
+                </div>
+                <span className={`cc-pill-state ${batterySaver ? 'on' : ''}`}>
+                  {batterySaver ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            )}
+
+            {/* Browser Weather Notifications */}
+            <button
+              type="button"
+              className={`cc-action-row ${notifState.active ? 'active' : ''}`}
+              onClick={() => {
+                if (notifState.active) {
+                  setShowAlertSettings((open) => !open);
+                } else {
+                  void handleToggleNotifications();
+                }
+              }}
+            >
+              <div className="cc-action-left">
+                {notifState.active ? (
+                  <BellRing size={15} color="#38bdf8" />
+                ) : (
+                  <Bell size={15} color="#94a3b8" />
+                )}
+                <div>
+                  <div className="cc-action-title">{ui.alertsLabel}</div>
+                  <div className="cc-action-sub">
+                    {notifState.active ? t.notificationsEnabled : t.notificationsTooltip}
+                  </div>
+                </div>
+              </div>
+              <span className={`cc-pill-state ${notifState.active ? 'on' : ''}`}>
+                {notifState.active ? 'ON' : 'OFF'}
+              </span>
+            </button>
+
+            {/* Compare Cities */}
+            <button
+              type="button"
+              className="cc-action-row"
+              onClick={() => {
+                setShowControlCenter(false);
+                onOpenComparison();
+              }}
+            >
+              <div className="cc-action-left">
+                <ArrowRightLeft size={15} color="#38bdf8" />
+                <div className="cc-action-title">{t.compareButton}</div>
+              </div>
+            </button>
+
+            {/* Install App (PWA) when supported */}
+            {canInstallPwa && onInstallPwa && (
+              <button
+                type="button"
+                className="cc-action-row cc-install-row"
+                onClick={() => {
+                  setShowControlCenter(false);
+                  onInstallPwa();
+                }}
+              >
+                <div className="cc-action-left">
+                  <Download size={15} color="#34d399" />
+                  <div>
+                    <div className="cc-action-title">{ui.installApp}</div>
+                    <div className="cc-action-sub">{ui.installAppDesc}</div>
+                  </div>
+                </div>
+              </button>
+            )}
+          </div>
         </div>
-
-        {/* Bookmark Favorite */}
-        <button
-          className={`control-btn ${isFavorite ? 'active' : ''}`}
-          onClick={onToggleFavorite}
-          title={isFavorite ? t.favoriteRemoveTooltip : t.favoriteAddTooltip}
-          aria-label={isFavorite ? t.favoriteRemoveTooltip : t.favoriteAddTooltip}
-        >
-          {isFavorite ? <BookmarkCheck size={18} color="#facc15" /> : <Bookmark size={18} />}
-        </button>
-
-        {/* Refresh Weather */}
-        <button
-          className="control-btn"
-          onClick={onRefresh}
-          title={t.refreshTooltip}
-          aria-label={t.refreshTooltip}
-        >
-          <RefreshCw size={18} className={isLoading ? 'spinning' : ''} />
-        </button>
         {showAlertSettings && notifState.active && (
           <section
             className="alert-notification-settings"

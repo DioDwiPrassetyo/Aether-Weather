@@ -1,0 +1,568 @@
+/* ==========================================================================
+   WEATHERAETHER UX POLISH — 3-TIER HIERARCHY, CONTROL CENTER, RTL, A11Y & MOBILE NATIVE NAV
+   ========================================================================== */
+
+/* 1. 3-TIER SURFACE VISUAL HIERARCHY
+   Level 1: Hero telemetry (highest visual authority)
+   Level 2: Core forecast & data cards (clean neutral precision)
+   Level 3: Secondary context (calm recessed surface, reduced visual noise) */
+
+.hero-card {
+  background: rgba(9, 15, 28, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.surface-level-2,
+.hourly-card,
+.weather-chart-card,
+.metric-card,
+.extended-forecast {
+  background: rgba(11, 17, 29, 0.66);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.4);
+}
+
+.surface-level-3,
+.astronomy-card,
+.lifestyle-hub-card,
+.weather-advisor {
+  background: rgba(8, 13, 24, 0.5);
+  border-color: rgba(255, 255, 255, 0.055);
+  box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.3);
+}
+
+/* 2. HEADER COMMAND PALETTE TRIGGER & SEARCH DISCOVERY DROPDOWN */
+
+.cmd-k-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 7px;
+  margin-right: 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.cmd-k-trigger-btn:hover {
+  color: #f8fafc;
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.discovery-dropdown {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.discovery-section {
+  padding: 8px 10px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.discovery-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.discovery-tab-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: #94a3b8;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.discovery-tab-btn.active {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #f8fafc;
+}
+
+.discovery-chips-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.discovery-city-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.discovery-city-chip:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+  color: #ffffff;
+}
+
+.discovery-cc {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: #64748b;
+}
+
+/* 3. UNIFIED CONTROL CENTER POPOVER */
+
+.control-center-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.control-center-btn {
+  position: relative;
+}
+
+.control-active-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+}
+
+.control-center-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 310px;
+  max-width: calc(100vw - 24px);
+  background: rgba(8, 14, 28, 0.97);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
+  z-index: 2600;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.control-center-popover.closed {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+  position: fixed;
+  top: -9999px;
+}
+
+.control-center-popover.open {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.cc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.cc-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.cc-refresh-btn:hover {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.cc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.cc-row-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.cc-action-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.cc-action-row:hover {
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.cc-action-row.active {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.cc-install-row {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+.cc-action-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.cc-action-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.cc-action-sub {
+  font-size: 0.66rem;
+  color: #94a3b8;
+  line-height: 1.25;
+}
+
+.cc-pill-state {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.cc-pill-state.on {
+  background: rgba(52, 211, 153, 0.18);
+  color: #34d399;
+}
+
+/* 4. MOBILE NATIVE NAVIGATION (HIDE DUPLICATE TOP NAV & FLOATING PILL ON <= 768px) */
+
+@media (max-width: 768px) {
+  .station-page-nav {
+    display: none !important;
+  }
+
+  .desktop-only-sticky-pill {
+    display: none !important;
+  }
+
+  .cmd-k-trigger-btn {
+    display: none;
+  }
+
+  .control-center-popover.open {
+    position: fixed;
+    top: 76px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+
+  .app-footer {
+    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 5. KEYBOARD FOCUS ACCESSIBILITY (:focus-visible) */
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* 6. FULL RTL SUPPORT FOR ARABIC ([dir="rtl"]) */
+
+[dir="rtl"] .search-input-wrapper {
+  flex-direction: row-reverse;
+}
+
+[dir="rtl"] .lang-popover-menu,
+[dir="rtl"] .control-center-popover.open {
+  right: auto;
+  left: 0;
+}
+
+[dir="rtl"] .cc-action-row,
+[dir="rtl"] .lang-option-item {
+  text-align: right;
+}
+
+[dir="rtl"] .footer-inner,
+[dir="rtl"] .station-subpage-banner,
+[dir="rtl"] .hero-header {
+  direction: rtl;
+}
+
+[dir="rtl"] .table th,
+[dir="rtl"] .table td {
+  text-align: right;
+}
+
+/* 7. BATTERY SAVER & REDUCED MOTION MODE */
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-reduced-motion="true"] .ambient-glow {
+  display: none;
+}
+
+html[data-reduced-motion="true"] .glass-card {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(11, 17, 29, 0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-glow {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   8. INSTRUMENT-GRADE METEOROLOGICAL MICRO-ANIMATIONS
+   (All GPU-accelerated; auto-paused in Battery Saver & prefers-reduced-motion)
+   ========================================================================== */
+
+/* 8a. Physics-Driven Live Wind-Vane Compass Flutter */
+.compass-arrow-live {
+  transform: rotate(var(--wind-deg, 0deg));
+  animation: windVaneFlutter var(--flutter-dur, 2.6s) ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes windVaneFlutter {
+  0%,
+  100% {
+    transform: rotate(var(--wind-deg, 0deg));
+  }
+  25% {
+    transform: rotate(calc(var(--wind-deg, 0deg) + var(--flutter-amp, 3deg)));
+  }
+  60% {
+    transform: rotate(calc(var(--wind-deg, 0deg) - calc(var(--flutter-amp, 3deg) * 0.75)));
+  }
+  82% {
+    transform: rotate(calc(var(--wind-deg, 0deg) + calc(var(--flutter-amp, 3deg) * 0.45)));
+  }
+}
+
+/* 8b. SVG Stroke-Dash Draw-In for WeatherChart Curves */
+.svg-stroke-draw {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: drawTelemetryCurve 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes drawTelemetryCurve {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 8c. Live Solar Arc Halo Pulse & Smooth Dot Transition */
+.sun-dot-animated {
+  transition: cx 0.6s cubic-bezier(0.22, 1, 0.36, 1), cy 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sun-dot-halo {
+  fill: rgba(251, 191, 36, 0.24);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: solarHaloBreath 3.2s ease-in-out infinite;
+}
+
+@keyframes solarHaloBreath {
+  0%,
+  100% {
+    transform: scale(0.88);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 0.9;
+  }
+}
+
+/* 8d. Sliding Active Pill Indicator in Desktop Station Navigation */
+.station-nav-links {
+  position: relative;
+}
+
+.station-nav-sliding-pill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.station-nav-link {
+  position: relative;
+  z-index: 1;
+}
+
+/* 8e. Smooth Staggered Page / City Switch Reveal */
+.page-transition-reveal {
+  animation: stationPageReveal 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes stationPageReveal {
+  from {
+    opacity: 0.4;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 8f. Subtle Tactile Micro-Press on Controls */
+.control-btn:active,
+.subpage-action-btn:active,
+.footer-scroll-top-btn:active,
+.station-nav-link:active,
+.unit-btn:active {
+  transform: scale(0.96);
+}
+
+/* 8g. Pointer-Reactive Specular Glass Sheen (HeroCard Exclusive) */
+.hero-specular-card {
+  position: relative;
+  overflow: hidden;
+  --mx: 50%;
+  --my: 20%;
+  --sheen-opacity: 0;
+}
+
+.hero-specular-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: var(--sheen-opacity, 0);
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 20%),
+    rgba(255, 255, 255, 0.085),
+    rgba(56, 189, 248, 0.035) 38%,
+    transparent 70%
+  );
+  transition: opacity 0.35s ease;
+}
+
+.hero-specular-card > *:not(.hero-specular-sheen):not(.hero-storm-backdrop):not(.hero-snow-backdrop):not(.hero-fog-backdrop) {
+  position: relative;
+  z-index: 2;
+}
+
+/* Respect Battery Saver & OS Reduced Motion across all new animations */
+@media (prefers-reduced-motion: reduce) {
+  .hero-specular-sheen {
+    display: none;
+  }
+
+  .compass-arrow-live,
+  .svg-stroke-draw,
+  .sun-dot-halo,
+  .page-transition-reveal {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .station-nav-sliding-pill {
+    transition: none;
+  }
+}
+
+html[data-reduced-motion="true"] .hero-specular-sheen {
+  display: none !important;
+}
+
+html[data-reduced-motion="true"] .svg-stroke-draw {
+  stroke-dashoffset: 0 !important;
+}

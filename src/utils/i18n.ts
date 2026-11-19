@@ -43,8 +43,12 @@ export function isSupportedLanguage(val: unknown): val is Language {
   );
 }
 
-export function getLanguageMeta(lang: Language): LanguageMeta {
-  return SUPPORTED_LANGUAGES.find((item) => item.code === lang) || SUPPORTED_LANGUAGES[0];
+export function getLanguageMeta(lang: Language): LanguageMeta & { dir: 'ltr' | 'rtl' } {
+  const found = SUPPORTED_LANGUAGES.find((item) => item.code === lang) || SUPPORTED_LANGUAGES[0];
+  return {
+    ...found,
+    dir: found.dir || 'ltr',
+  };
 }
 
 const COUNTRY_TO_LANG: Record<string, Language> = {

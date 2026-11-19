@@ -1,40 +1,63 @@
 {
-  "name": "WeatherAether — Intelligence & Live Radar",
+  "name": "WeatherAether — Atmospheric Telemetry & Live Radar",
   "short_name": "WeatherAether",
-  "description": "Modern Real-Time Weather Intelligence, Astronomy & Live Radar with Next.js",
+  "description": "Real-time weather intelligence, 15-minute rain nowcast, multi-model forecast, Doppler radar, aviation & marine telemetry, and route weather planner.",
   "start_url": "/",
   "id": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#070b14",
-  "theme_color": "#0284c7",
+  "theme_color": "#070b14",
   "scope": "/",
   "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icons/icon-192.svg",
-      "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icons/icon-512.svg",
-      "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ],
-  "categories": ["weather", "utilities", "lifestyle"],
+  "categories": ["weather", "utilities", "lifestyle", "navigation"],
   "shortcuts": [
     {
-      "name": "Live Radar",
-      "url": "/#weather-dashboard",
-      "description": "Buka Peta Doppler Radar Cuaca"
+      "name": "Doppler Radar",
+      "short_name": "Radar",
+      "url": "/radar",
+      "description": "Peta Doppler presipitasi live & nowcast",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Aviation & Marine",
+      "short_name": "Aviation",
+      "url": "/operational",
+      "description": "Indeks terbang drone UAV, pasang surut & sirine dini",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Smart Travel & Route",
+      "short_name": "Travel",
+      "url": "/travel",
+      "description": "Prakiraan cuaca sepanjang rute & daftar koper pintar",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Climate Lab",
+      "short_name": "Explore",
+      "url": "/explore",
+      "description": "Mesin waktu iklim 50 tahun, kuis kota & widget embed",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

@@ -4,6 +4,7 @@ import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { PwaRegister } from '@/components/PwaRegister';
 import './globals.css';
+import './ux-polish.css';
 
 const bricolageGrotesque = Bricolage_Grotesque({
   subsets: ['latin'],
@@ -32,8 +33,11 @@ export const metadata: Metadata = {
     'Instrumen pemantauan cuaca real-time, prakiraan per jam, tren temperatur 24 jam, indeks kualitas udara (AQI), aviasi drone, pasang surut laut, dan radar presipitasi.',
   manifest: '/manifest.json',
   icons: {
-    icon: '/icon.svg',
-    apple: '/icon.svg',
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: '/apple-touch-icon.png',
   },
   openGraph: {
     title: 'WeatherAether — Stasiun Cuaca & Intelijen Atmosfer',
@@ -61,12 +65,34 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') || 'https://weatheraether.vercel.app';
+  const appJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'WeatherAether',
+    url: siteUrl,
+    applicationCategory: 'WeatherApplication',
+    operatingSystem: 'Any',
+    description:
+      'Stasiun pemantauan cuaca real-time, nowcast presipitasi 15 menit, perbandingan multi-model ECMWF/GFS/ICON, radar Doppler, monitor gempa BMKG/USGS, dan perencana cuaca rute.',
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'USD',
+    },
+  };
+
   return (
     <html
       lang="id"
       className={`${bricolageGrotesque.variable} ${instrumentSans.variable} ${geistMono.variable}`}
     >
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(appJsonLd) }}
+        />
         <PwaRegister />
         {children}
         <Analytics />

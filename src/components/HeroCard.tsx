@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   MapPin,
   Clock,
@@ -21,10 +21,15 @@ import { CurrentWeatherResponse, ForecastItem, UnitType } from '@/types/weather'
 import { Language, getTranslation } from '@/utils/i18n';
 import { WeatherHeroArt } from './WeatherIcons';
 import { getEffectiveCityDate } from '@/utils/weatherUtils';
+import { MinutelyNowcastResult } from '@/utils/extendedWeatherApi';
+import { NowcastRainBar } from './NowcastRainBar';
+import { DailyWeatherBriefing } from './DailyWeatherBriefing';
+import { RollingNumber } from './RollingNumber';
 
 interface HeroCardProps {
   weather: CurrentWeatherResponse;
   hourlyItems?: ForecastItem[];
+  nowcast?: MinutelyNowcastResult | null;
   unit: UnitType;
   lang?: Language;
   onOpenShare?: () => void;
@@ -47,6 +52,7 @@ type StormSimMode =
 export const HeroCard: React.FC<HeroCardProps> = ({
   weather,
   hourlyItems = [],
+  nowcast = null,
   unit,
   lang = 'id',
   onOpenShare,
@@ -59,6 +65,22 @@ export const HeroCard: React.FC<HeroCardProps> = ({
   const [periodBadge, setPeriodBadge] = useState('Malam');
   const [scrubIndex, setScrubIndex] = useState<number>(0);
   const [stormSim, setStormSim] = useState<StormSimMode>('none');
+  const heroCardRef = useRef<HTMLDivElement | null>(null);
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || !heroCardRef.current) return;
+    const rect = heroCardRef.current.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
+    const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
+    heroCardRef.current.style.setProperty('--mx', `${x.toFixed(1)}%`);
+    heroCardRef.current.style.setProperty('--my', `${y.toFixed(1)}%`);
+    heroCardRef.current.style.setProperty('--sheen-opacity', '1');
+  };
+
+  const handlePointerLeave = () => {
+    if (!heroCardRef.current) return;
+    heroCardRef.current.style.setProperty('--sheen-opacity', '0');
+  };
 
   // Reset simulation when city changes
   useEffect(() => {
@@ -88,31 +110,6 @@ export const HeroCard: React.FC<HeroCardProps> = ({
             ? 1
             : 34
           : baseTemp;
-  const [displayTemp, setDisplayTemp] = useState(targetTemp);
-
-  useEffect(() => {
-    let start = displayTemp;
-    const end = targetTemp;
-    if (start === end) return;
-
-    const duration = 500;
-    const startTime = performance.now();
-
-    const animate = (now: number) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(1, elapsed / duration);
-      const ease = 1 - Math.pow(1 - progress, 3);
-      const currentVal = Math.round(start + (end - start) * ease);
-      setDisplayTemp(currentVal);
-
-      if (progress < 1) {
-        requestAnimationFrame(animate);
-      }
-    };
-
-    const handle = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(handle);
-  }, [targetTemp]);
 
   useEffect(() => {
     const updateTime = () => {
@@ -331,8 +328,12 @@ export const HeroCard: React.FC<HeroCardProps> = ({
 
   return (
     <div
-      className={`glass-card hero-card ${isScrubbing || stormSim !== 'none' ? 'hero-time-machine-active' : ''} ${isAnyRain ? 'hero-rain-active' : ''} ${isStormRain ? 'hero-storm-active' : ''} ${isThunderstorm ? 'hero-thunder-active' : ''} ${isAnySnow ? 'hero-snow-active' : ''} ${isBlizzard ? 'hero-blizzard-active' : ''} ${isFog ? 'hero-fog-active' : ''}`}
+      ref={heroCardRef}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      className={`glass-card hero-card hero-specular-card ${isScrubbing || stormSim !== 'none' ? 'hero-time-machine-active' : ''} ${isAnyRain ? 'hero-rain-active' : ''} ${isStormRain ? 'hero-storm-active' : ''} ${isThunderstorm ? 'hero-thunder-active' : ''} ${isAnySnow ? 'hero-snow-active' : ''} ${isBlizzard ? 'hero-blizzard-active' : ''} ${isFog ? 'hero-fog-active' : ''}`}
     >
+      <div className="hero-specular-sheen" aria-hidden="true" />
       {/* Atmospheric Rain, Storm & Lightning Card Backdrop */}
       {isAnyRain && (
         <div
@@ -446,7 +447,7 @@ export const HeroCard: React.FC<HeroCardProps> = ({
               {stormSim !== 'none' ? (
                 <>
                   {lang === 'id' ? 'Simulasi Atmosfer:' : 'Atmospheric Sim:'}{' '}
-                  <strong>{simLabelMap[stormSim]?.[lang]}</strong>
+                  <strong>{simLabelMap[stormSim]?.[lang === 'id' || lang === 'ms' ? 'id' : 'en']}</strong>
                 </>
               ) : (
                 activeHourlyItem && (
@@ -488,7 +489,7 @@ export const HeroCard: React.FC<HeroCardProps> = ({
 
         <div className="hero-temp-group">
           <div className="temp-row">
-            <span className="temp-value">{displayTemp}</span>
+            <RollingNumber value={targetTemp} className="temp-value" />
             <span className="temp-unit">{unitSymbol}</span>
           </div>
 
@@ -566,6 +567,17 @@ export const HeroCard: React.FC<HeroCardProps> = ({
           <span className="stat-label">{t.humidity}</span>
         </div>
       </div>
+
+      {/* 3a. Natural-Language Daily Weather Briefing */}
+      <DailyWeatherBriefing
+        current={weather}
+        hourlyItems={hourlyItems}
+        unit={unit}
+        lang={lang}
+      />
+
+      {/* 3b. 2-Hour 15-Minute Precipitation Nowcast Bar */}
+      <NowcastRainBar nowcast={nowcast} lang={lang} />
 
       {/* 4. Interactive 24-Hour Time Machine Scrubber Slider & Weather Simulation Presets */}
       {hourlyItems && hourlyItems.length > 1 && (
