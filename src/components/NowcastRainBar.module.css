@@ -177,3 +177,27 @@
     font-size: 0.56rem;
   }
 }
+
+:global(html[data-appearance="light"]) .wrapper {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+:global(html[data-appearance="light"]) .headline,
+:global(html[data-appearance="light"]) .barActive .barTime {
+  color: #0f172a;
+}
+
+:global(html[data-appearance="light"]) .metaBadge,
+:global(html[data-appearance="light"]) .barTime,
+:global(html[data-appearance="light"]) .detailStrip {
+  color: #475569;
+}
+
+:global(html[data-appearance="light"]) .barTrack {
+  background: rgba(15, 23, 42, 0.07);
+}
+
+:global(html[data-appearance="light"]) .detailStrip {
+  border-top-color: rgba(15, 23, 42, 0.1);
+}

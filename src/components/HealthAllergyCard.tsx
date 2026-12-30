@@ -12,15 +12,50 @@ interface HealthAllergyCardProps {
   telemetry: HealthUvTelemetry | null;
   unit: UnitType;
   lang: Language;
+  layout?: 'grid' | 'strip';
+  isLoading?: boolean;
 }
 
 export const HealthAllergyCard: React.FC<HealthAllergyCardProps> = ({
   telemetry,
   unit,
   lang,
+  layout = 'grid',
+  isLoading = false,
 }) => {
-  if (!telemetry) return null;
   const ui = getUiStrings(lang);
+  if (!telemetry) {
+    return (
+      <section
+        className={`glass-card surface-level-3 ${styles.card}`}
+        aria-label={ui.healthTitle}
+        aria-busy={isLoading}
+      >
+        <div className={styles.header}>
+          <div className={styles.titleRow}>
+            <HeartPulse size={16} color="#34d399" aria-hidden="true" />
+            <h3 className={styles.title}>{ui.healthTitle}</h3>
+          </div>
+          <p className={styles.subtitle}>
+            {isLoading
+              ? lang === 'id' || lang === 'ms'
+                ? 'Menyinkronkan data UV live, polen & WBGT...'
+                : 'Syncing live UV, pollen & WBGT telemetry...'
+              : ui.healthSubtitle}
+          </p>
+        </div>
+        <div className={`${styles.grid} ${layout === 'strip' ? styles.gridStrip : ''}`}>
+          {[0, 1, 2, 3].map((idx) => (
+            <div key={idx} className={`${styles.tile} ${styles.skeletonTile}`}>
+              <div className={styles.skelLineShort} />
+              <div className={styles.skelLineBig} />
+              <div className={styles.skelLineSub} />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
 
   const uvBadgeClass =
     telemetry.uvIndex >= 8
@@ -107,7 +142,7 @@ export const HealthAllergyCard: React.FC<HealthAllergyCardProps> = ({
         <p className={styles.subtitle}>{ui.healthSubtitle}</p>
       </div>
 
-      <div className={styles.grid}>
+      <div className={`${styles.grid} ${layout === 'strip' ? styles.gridStrip : ''}`}>
         {/* 1. Live UV Index & Solar Irradiance */}
         <div className={styles.tile}>
           <div className={styles.tileTop}>

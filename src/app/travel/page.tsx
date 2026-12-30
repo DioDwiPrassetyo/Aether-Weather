@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { WeatherDashboardClient } from '@/components/WeatherDashboardClient';
 
 export const metadata: Metadata = {
   title: 'Asisten Perjalanan, Checklist Packing & Gaya Hidup — WeatherAether',
@@ -8,6 +7,6 @@ export const metadata: Metadata = {
 };
 
 export default function TravelPage() {
-  return <WeatherDashboardClient section="travel" />;
+  return null;
 }
 

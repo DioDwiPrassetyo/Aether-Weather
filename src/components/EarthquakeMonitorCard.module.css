@@ -74,8 +74,10 @@
 
 .list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 10px;
+  flex: 1;
+  align-content: start;
 }
 
 .item {
@@ -243,4 +245,58 @@
   .card {
     padding: 14px;
   }
+}
+
+:global(html[data-appearance="light"]) .title,
+:global(html[data-appearance="light"]) .region {
+  color: #0f172a;
+}
+
+:global(html[data-appearance="light"]) .subtitle,
+:global(html[data-appearance="light"]) .metaRow,
+:global(html[data-appearance="light"]) .empty,
+:global(html[data-appearance="light"]) .filterBtn {
+  color: #475569;
+}
+
+:global(html[data-appearance="light"]) .filterBtn {
+  border-color: rgba(15, 23, 42, 0.12);
+  background: rgba(15, 23, 42, 0.03);
+}
+
+:global(html[data-appearance="light"]) .filterActive {
+  background: rgba(2, 132, 199, 0.14);
+  border-color: rgba(2, 132, 199, 0.36);
+  color: #0369a1;
+}
+
+:global(html[data-appearance="light"]) .item {
+  background: rgba(15, 23, 42, 0.035);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+:global(html[data-appearance="light"]) .item:hover {
+  background: rgba(2, 132, 199, 0.08);
+  border-color: rgba(2, 132, 199, 0.35);
+}
+
+:global(html[data-appearance="light"]) .alertBanner {
+  background: rgba(239, 68, 68, 0.1);
+  color: #991b1b;
+}
+
+:global(html[data-appearance="light"]) .magNormal {
+  color: #0369a1;
+}
+
+:global(html[data-appearance="light"]) .magModerate {
+  color: #b45309;
+}
+
+:global(html[data-appearance="light"]) .magStrong {
+  color: #b91c1c;
+}
+
+:global(html[data-appearance="light"]) .tsunamiTag {
+  color: #b91c1c;
 }

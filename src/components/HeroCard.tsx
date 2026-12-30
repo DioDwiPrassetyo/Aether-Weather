@@ -16,6 +16,8 @@ import {
   Snowflake,
   CloudHail,
   CloudFog,
+  SlidersHorizontal,
+  RotateCcw,
 } from 'lucide-react';
 import { CurrentWeatherResponse, ForecastItem, UnitType } from '@/types/weather';
 import { Language, getTranslation } from '@/utils/i18n';
@@ -49,6 +51,63 @@ type StormSimMode =
   | 'sleet'
   | 'fog';
 
+// Isolated 1-second city clock so the tick never re-renders HeroCard art, briefing, or nowcast bars
+const LiveCityClock = React.memo(function LiveCityClock({
+  timezone,
+  lang,
+}: {
+  timezone: number;
+  lang: Language;
+}) {
+  const t = getTranslation(lang);
+  const isId = lang === 'id' || lang === 'ms';
+  const [clockState, setClockState] = useState({
+    time: '--:--:--',
+    date: '...',
+    period: isId ? 'Malam' : 'Night',
+  });
+
+  useEffect(() => {
+    const updateTime = () => {
+      const cityTime = getEffectiveCityDate(timezone);
+      const hours = String(cityTime.getUTCHours()).padStart(2, '0');
+      const minutes = String(cityTime.getUTCMinutes()).padStart(2, '0');
+      const seconds = String(cityTime.getUTCSeconds()).padStart(2, '0');
+      const h = cityTime.getUTCHours();
+
+      let period = isId ? 'Malam' : 'Night';
+      if (h >= 5 && h < 11) period = isId ? 'Pagi' : 'Morning';
+      else if (h >= 11 && h < 15) period = isId ? 'Siang' : 'Midday';
+      else if (h >= 15 && h < 19) period = isId ? 'Sore' : 'Evening';
+
+      const dayName = t.days[cityTime.getUTCDay()];
+      const dateNum = cityTime.getUTCDate();
+      const monthName = t.months[cityTime.getUTCMonth()];
+      const yearNum = cityTime.getUTCFullYear();
+
+      setClockState({
+        time: `${hours}:${minutes}:${seconds}`,
+        date: `${dayName}, ${dateNum} ${monthName} ${yearNum}`,
+        period,
+      });
+    };
+
+    updateTime();
+    const interval = setInterval(updateTime, 1000);
+    return () => clearInterval(interval);
+  }, [timezone, t, isId]);
+
+  return (
+    <div className="local-time-row">
+      <Clock size={13} className="time-clock-icon" aria-hidden="true" />
+      <span className="live-clock-digits">{clockState.time}</span>
+      <span className="time-divider" aria-hidden="true">&bull;</span>
+      <span className="local-date-text">{clockState.date}</span>
+      <span className="period-pill">{clockState.period}</span>
+    </div>
+  );
+});
+
 export const HeroCard: React.FC<HeroCardProps> = ({
   weather,
   hourlyItems = [],
@@ -60,11 +119,10 @@ export const HeroCard: React.FC<HeroCardProps> = ({
   onPreviewWeatherChange,
 }) => {
   const t = getTranslation(lang);
-  const [localTimeStr, setLocalTimeStr] = useState('--:--:--');
-  const [localDateStr, setLocalDateStr] = useState('...');
-  const [periodBadge, setPeriodBadge] = useState('Malam');
+  const isId = lang === 'id' || lang === 'ms';
   const [scrubIndex, setScrubIndex] = useState<number>(0);
   const [stormSim, setStormSim] = useState<StormSimMode>('none');
+  const [showSimPresets, setShowSimPresets] = useState<boolean>(false);
   const heroCardRef = useRef<HTMLDivElement | null>(null);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -110,34 +168,6 @@ export const HeroCard: React.FC<HeroCardProps> = ({
             ? 1
             : 34
           : baseTemp;
-
-  useEffect(() => {
-    const updateTime = () => {
-      const cityTime = getEffectiveCityDate(weather.timezone);
-
-      const hours = String(cityTime.getUTCHours()).padStart(2, '0');
-      const minutes = String(cityTime.getUTCMinutes()).padStart(2, '0');
-      const seconds = String(cityTime.getUTCSeconds()).padStart(2, '0');
-      setLocalTimeStr(`${hours}:${minutes}:${seconds}`);
-
-      const h = cityTime.getUTCHours();
-      let period = lang === 'id' ? 'Malam' : 'Night';
-      if (h >= 5 && h < 11) period = lang === 'id' ? 'Pagi' : 'Morning';
-      else if (h >= 11 && h < 15) period = lang === 'id' ? 'Siang' : 'Midday';
-      else if (h >= 15 && h < 19) period = lang === 'id' ? 'Sore' : 'Evening';
-      setPeriodBadge(period);
-
-      const dayName = t.days[cityTime.getUTCDay()];
-      const dateNum = cityTime.getUTCDate();
-      const monthName = t.months[cityTime.getUTCMonth()];
-      const yearNum = cityTime.getUTCFullYear();
-      setLocalDateStr(`${dayName}, ${dateNum} ${monthName} ${yearNum}`);
-    };
-
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
-  }, [weather.timezone, t, lang]);
 
   const baseCondition = activeHourlyItem ? activeHourlyItem.weather[0] : weather.weather[0];
   const isNight = baseCondition.icon.endsWith('n');
@@ -411,13 +441,7 @@ export const HeroCard: React.FC<HeroCardProps> = ({
               </span>
             )}
           </div>
-          <div className="local-time-row">
-            <Clock size={13} className="time-clock-icon" />
-            <span className="live-clock-digits">{localTimeStr}</span>
-            <span className="time-divider">&bull;</span>
-            <span className="local-date-text">{localDateStr}</span>
-            <span className="period-pill">{periodBadge}</span>
-          </div>
+          <LiveCityClock timezone={weather.timezone} lang={lang} />
         </div>
 
         <div className="hero-top-actions">
@@ -473,9 +497,10 @@ export const HeroCard: React.FC<HeroCardProps> = ({
               setScrubIndex(0);
               setStormSim('none');
             }}
-            title={lang === 'id' ? 'Kembali ke waktu saat ini' : 'Reset to current time'}
+            title={isId ? 'Kembali ke waktu saat ini' : 'Reset to current time'}
           >
-            ↺ {lang === 'id' ? 'Kembali ke Sekarang' : 'Reset to Now'}
+            <RotateCcw size={12} aria-hidden="true" />
+            <span>{isId ? 'Kembali ke Sekarang' : 'Reset to Now'}</span>
           </button>
         </div>
       )}
@@ -579,121 +604,23 @@ export const HeroCard: React.FC<HeroCardProps> = ({
       {/* 3b. 2-Hour 15-Minute Precipitation Nowcast Bar */}
       <NowcastRainBar nowcast={nowcast} lang={lang} />
 
-      {/* 4. Interactive 24-Hour Time Machine Scrubber Slider & Weather Simulation Presets */}
+      {/* 4. Clean 24-Hour Time Machine Scrubber + Collapsible Weather Simulation Lab */}
       {hourlyItems && hourlyItems.length > 1 && (
         <div className="hero-time-machine-scrubber">
           <div className="tm-scrubber-header">
             <span className="tm-scrubber-title">
-              <Clock size={13} />
-              <span>{lang === 'id' ? 'Simulasi & Pratinjau Cuaca' : 'Weather Sim & 24H Preview'}</span>
+              <Clock size={13} aria-hidden="true" />
+              <span>{isId ? 'Pratinjau 24 Jam' : '24H Time Scrubber'}</span>
             </span>
-            <div className="tm-storm-sim-group">
-              <button
-                type="button"
-                className={`tm-storm-sim-btn ${stormSim === 'rain' ? 'active-storm' : ''}`}
-                onClick={() =>
-                  setStormSim((prev) => (prev === 'rain' ? 'none' : 'rain'))
-                }
-                title={
-                  lang === 'id'
-                    ? 'Pratinjau efek animasi Hujan'
-                    : 'Preview Rain animation'
-                }
-              >
-                <CloudRain size={12} />
-                <span>{lang === 'id' ? 'Hujan' : 'Rain'}</span>
-              </button>
-              <button
-                type="button"
-                className={`tm-storm-sim-btn ${stormSim === 'storm-rain' ? 'active-storm' : ''}`}
-                onClick={() =>
-                  setStormSim((prev) => (prev === 'storm-rain' ? 'none' : 'storm-rain'))
-                }
-                title={
-                  lang === 'id'
-                    ? 'Pratinjau efek animasi Hujan Badai'
-                    : 'Preview Storm Rain animation'
-                }
-              >
-                <CloudRainWind size={12} />
-                <span>{lang === 'id' ? 'Hujan Badai' : 'Storm Rain'}</span>
-              </button>
-              <button
-                type="button"
-                className={`tm-storm-sim-btn ${stormSim === 'thunderstorm' ? 'active-thunder' : ''}`}
-                onClick={() =>
-                  setStormSim((prev) => (prev === 'thunderstorm' ? 'none' : 'thunderstorm'))
-                }
-                title={
-                  lang === 'id'
-                    ? 'Pratinjau efek animasi Hujan Berpetir'
-                    : 'Preview Thunderstorm animation'
-                }
-              >
-                <CloudLightning size={12} />
-                <span>{lang === 'id' ? 'Hujan Berpetir' : 'Thunderstorm'}</span>
-              </button>
-              <button
-                type="button"
-                className={`tm-storm-sim-btn ${stormSim === 'snow' ? 'active-snow' : ''}`}
-                onClick={() =>
-                  setStormSim((prev) => (prev === 'snow' ? 'none' : 'snow'))
-                }
-                title={
-                  lang === 'id'
-                    ? 'Pratinjau efek animasi Bersalju'
-                    : 'Preview Snowfall animation'
-                }
-              >
-                <Snowflake size={12} />
-                <span>{lang === 'id' ? 'Bersalju' : 'Snow'}</span>
-              </button>
-              <button
-                type="button"
-                className={`tm-storm-sim-btn ${stormSim === 'blizzard' ? 'active-blizzard' : ''}`}
-                onClick={() =>
-                  setStormSim((prev) => (prev === 'blizzard' ? 'none' : 'blizzard'))
-                }
-                title={
-                  lang === 'id'
-                    ? 'Pratinjau efek animasi Badai Salju (Blizzard)'
-                    : 'Preview Heavy Blizzard animation'
-                }
-              >
-                <Wind size={12} />
-                <span>{lang === 'id' ? 'Badai Salju' : 'Blizzard'}</span>
-              </button>
-              <button
-                type="button"
-                className={`tm-storm-sim-btn ${stormSim === 'sleet' ? 'active-snow' : ''}`}
-                onClick={() =>
-                  setStormSim((prev) => (prev === 'sleet' ? 'none' : 'sleet'))
-                }
-                title={
-                  lang === 'id'
-                    ? 'Pratinjau efek animasi Hujan Es / Salju Campur (Sleet)'
-                    : 'Preview Sleet & Ice Pellets animation'
-                }
-              >
-                <CloudHail size={12} />
-                <span>{lang === 'id' ? 'Hujan Es' : 'Sleet'}</span>
-              </button>
-              <button
-                type="button"
-                className={`tm-storm-sim-btn ${stormSim === 'fog' ? 'active-fog' : ''}`}
-                onClick={() =>
-                  setStormSim((prev) => (prev === 'fog' ? 'none' : 'fog'))
-                }
-                title={
-                  lang === 'id'
-                    ? 'Pratinjau efek animasi Kabut Tebal (Fog)'
-                    : 'Preview Dense Fog animation'
-                }
-              >
-                <CloudFog size={12} />
-                <span>{lang === 'id' ? 'Kabut' : 'Fog'}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              className={`hero-sim-toggle-btn ${showSimPresets || stormSim !== 'none' ? 'active' : ''}`}
+              onClick={() => setShowSimPresets((prev) => !prev)}
+              aria-expanded={showSimPresets || stormSim !== 'none'}
+            >
+              <SlidersHorizontal size={12} aria-hidden="true" />
+              <span>{isId ? 'Lab Simulasi Cuaca' : 'Weather Sim Lab'}</span>
+            </button>
           </div>
 
           <div className="tm-scrubber-track-wrap">
@@ -708,11 +635,11 @@ export const HeroCard: React.FC<HeroCardProps> = ({
                 setScrubIndex(parseInt(e.target.value, 10));
               }}
               className="tm-slider-input"
-              aria-label={lang === 'id' ? 'Penggeser Mesin Waktu Cuaca' : 'Weather Time Machine Scrubber'}
+              aria-label={isId ? 'Penggeser Mesin Waktu Cuaca' : 'Weather Time Machine Scrubber'}
             />
             <div className="tm-scrubber-ticks">
               <span className={`tm-tick ${scrubIndex === 0 && stormSim === 'none' ? 'active' : ''}`}>
-                {lang === 'id' ? 'Saat Ini' : 'Now'}
+                {isId ? 'Saat Ini' : 'Now'}
               </span>
               <span className={`tm-tick ${scrubIndex >= 4 && scrubIndex <= 8 ? 'active' : ''}`}>+6j</span>
               <span className={`tm-tick ${scrubIndex >= 10 && scrubIndex <= 14 ? 'active' : ''}`}>+12j</span>
@@ -720,6 +647,90 @@ export const HeroCard: React.FC<HeroCardProps> = ({
               <span className={`tm-tick ${scrubIndex >= 21 ? 'active' : ''}`}>+24j</span>
             </div>
           </div>
+
+          {(showSimPresets || stormSim !== 'none') && (
+            <div className="hero-sim-drawer">
+              <div className="tm-storm-sim-group">
+                <button
+                  type="button"
+                  className={`tm-storm-sim-btn ${stormSim === 'rain' ? 'active-storm' : ''}`}
+                  onClick={() =>
+                    setStormSim((prev) => (prev === 'rain' ? 'none' : 'rain'))
+                  }
+                  title={isId ? 'Pratinjau efek animasi Hujan' : 'Preview Rain animation'}
+                >
+                  <CloudRain size={12} aria-hidden="true" />
+                  <span>{isId ? 'Hujan' : 'Rain'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`tm-storm-sim-btn ${stormSim === 'storm-rain' ? 'active-storm' : ''}`}
+                  onClick={() =>
+                    setStormSim((prev) => (prev === 'storm-rain' ? 'none' : 'storm-rain'))
+                  }
+                  title={isId ? 'Pratinjau efek animasi Hujan Badai' : 'Preview Storm Rain animation'}
+                >
+                  <CloudRainWind size={12} aria-hidden="true" />
+                  <span>{isId ? 'Hujan Badai' : 'Storm Rain'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`tm-storm-sim-btn ${stormSim === 'thunderstorm' ? 'active-thunder' : ''}`}
+                  onClick={() =>
+                    setStormSim((prev) => (prev === 'thunderstorm' ? 'none' : 'thunderstorm'))
+                  }
+                  title={isId ? 'Pratinjau efek animasi Hujan Berpetir' : 'Preview Thunderstorm animation'}
+                >
+                  <CloudLightning size={12} aria-hidden="true" />
+                  <span>{isId ? 'Hujan Berpetir' : 'Thunderstorm'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`tm-storm-sim-btn ${stormSim === 'snow' ? 'active-snow' : ''}`}
+                  onClick={() =>
+                    setStormSim((prev) => (prev === 'snow' ? 'none' : 'snow'))
+                  }
+                  title={isId ? 'Pratinjau efek animasi Bersalju' : 'Preview Snowfall animation'}
+                >
+                  <Snowflake size={12} aria-hidden="true" />
+                  <span>{isId ? 'Bersalju' : 'Snow'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`tm-storm-sim-btn ${stormSim === 'blizzard' ? 'active-blizzard' : ''}`}
+                  onClick={() =>
+                    setStormSim((prev) => (prev === 'blizzard' ? 'none' : 'blizzard'))
+                  }
+                  title={isId ? 'Pratinjau efek animasi Badai Salju' : 'Preview Heavy Blizzard animation'}
+                >
+                  <Wind size={12} aria-hidden="true" />
+                  <span>{isId ? 'Badai Salju' : 'Blizzard'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`tm-storm-sim-btn ${stormSim === 'sleet' ? 'active-snow' : ''}`}
+                  onClick={() =>
+                    setStormSim((prev) => (prev === 'sleet' ? 'none' : 'sleet'))
+                  }
+                  title={isId ? 'Pratinjau efek animasi Hujan Es' : 'Preview Sleet & Ice Pellets animation'}
+                >
+                  <CloudHail size={12} aria-hidden="true" />
+                  <span>{isId ? 'Hujan Es' : 'Sleet'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`tm-storm-sim-btn ${stormSim === 'fog' ? 'active-fog' : ''}`}
+                  onClick={() =>
+                    setStormSim((prev) => (prev === 'fog' ? 'none' : 'fog'))
+                  }
+                  title={isId ? 'Pratinjau efek animasi Kabut Tebal' : 'Preview Dense Fog animation'}
+                >
+                  <CloudFog size={12} aria-hidden="true" />
+                  <span>{isId ? 'Kabut' : 'Fog'}</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

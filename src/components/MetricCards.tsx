@@ -27,6 +27,7 @@ interface MetricCardsProps {
   pollution: AirPollutionResponse | null;
   forecast: ForecastResponse | null;
   actualUvIndex?: number | null;
+  barometricDelta6h?: number | null;
   unit: UnitType;
   lang?: Language;
 }
@@ -36,6 +37,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({
   pollution,
   forecast,
   actualUvIndex = null,
+  barometricDelta6h = null,
   unit,
   lang = 'id',
 }) => {
@@ -392,25 +394,42 @@ export const MetricCards: React.FC<MetricCardsProps> = ({
         const needleAngle = ((clampedP - 975) / (1045 - 975)) * 260 - 130;
 
         let trendText =
-          lang === 'id'
+          isIdOrMs
             ? 'Kondisi stabil, seimbang di dekat standar 1013 hPa.'
             : 'Balanced conditions near standard 1013 hPa.';
-        let trendBadge = lang === 'id' ? 'Stabil (Normal)' : 'Steady (Normal)';
+        let trendBadge = isIdOrMs ? 'Stabil (Normal)' : 'Steady (Normal)';
         let trendColor = '#38bdf8';
 
-        if (pVal > 1018) {
+        if (barometricDelta6h !== null && Number.isFinite(barometricDelta6h)) {
+          const sign = barometricDelta6h > 0 ? '+' : '';
+          if (barometricDelta6h <= -2.0) {
+            trendBadge = `${sign}${barometricDelta6h} hPa/6j (${isIdOrMs ? 'Turun' : 'Falling'})`;
+            trendColor = '#f87171';
+            trendText = isIdOrMs
+              ? 'Tekanan turun cepat dalam 6 jam: potensi awan hujan & front cuaca.'
+              : 'Rapid 6h pressure drop: approaching rain or shifting weather front.';
+          } else if (barometricDelta6h >= 2.0) {
+            trendBadge = `${sign}${barometricDelta6h} hPa/6j (${isIdOrMs ? 'Naik' : 'Rising'})`;
+            trendColor = '#34d399';
+            trendText = isIdOrMs
+              ? 'Tekanan meningkat dalam 6 jam: atmosfer cenderung stabil & cerah.'
+              : '6h pressure rising: stabilizing air mass and clearing skies.';
+          } else {
+            trendBadge = `${sign}${barometricDelta6h} hPa/6j (${isIdOrMs ? 'Stabil' : 'Steady'})`;
+          }
+        } else if (pVal > 1018) {
           trendText =
-            lang === 'id'
+            isIdOrMs
               ? 'Tekanan tinggi: Atmosfer mantap, pembentukan awan minim.'
               : 'High pressure: Stable air mass, clear fair skies.';
-          trendBadge = lang === 'id' ? 'Tinggi (Cerah)' : 'High (Fair)';
+          trendBadge = isIdOrMs ? 'Tinggi (Cerah)' : 'High (Fair)';
           trendColor = '#34d399';
         } else if (pVal < 1006) {
           trendText =
-            lang === 'id'
+            isIdOrMs
               ? 'Tekanan rendah: Udara lembap naik, potensi hujan & angin.'
               : 'Low pressure: Rising moist air, rain & storm risk.';
-          trendBadge = lang === 'id' ? 'Rendah (Hujan)' : 'Low (Rain)';
+          trendBadge = isIdOrMs ? 'Rendah (Hujan)' : 'Low (Rain)';
           trendColor = '#f87171';
         }
 

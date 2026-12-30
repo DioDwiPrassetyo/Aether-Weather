@@ -17,11 +17,14 @@ import {
   Download,
   Globe,
   Loader2,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { FavoriteLocation, GeocodingResult, UnitType } from '@/types/weather';
 import { Language, SUPPORTED_LANGUAGES, getTranslation } from '@/utils/i18n';
 import { getUiStrings } from '@/utils/uiLocales';
 import { searchGeocoding } from '@/utils/weatherUtils';
+import { useModalA11y } from '@/hooks/useModalA11y';
 import styles from './CommandPalette.module.css';
 
 interface CommandPaletteProps {
@@ -29,6 +32,8 @@ interface CommandPaletteProps {
   onClose: () => void;
   lang: Language;
   unit: UnitType;
+  appearance?: 'dark' | 'light';
+  onToggleAppearance?: () => void;
   batterySaver: boolean;
   canInstallPwa: boolean;
   currentCity: string;
@@ -57,6 +62,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onClose,
   lang,
   unit,
+  appearance = 'dark',
+  onToggleAppearance,
   batterySaver,
   canInstallPwa,
   currentCity,
@@ -79,13 +86,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [searchingGeo, setSearchingGeo] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalA11y({
+    isOpen,
+    onClose,
+    containerRef: dialogRef,
+    initialFocusRef: inputRef,
+  });
 
   useEffect(() => {
     if (isOpen) {
       setQuery('');
       setGeoHits([]);
       setActiveIdx(0);
-      setTimeout(() => inputRef.current?.focus(), 20);
     }
   }, [isOpen]);
 
@@ -266,6 +280,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     ];
 
+    if (onToggleAppearance) {
+      const isId = lang === 'id' || lang === 'ms';
+      actions.push({
+        id: 'act-appearance',
+        group: 'actions',
+        label: isId ? 'Ganti Mode Terang / Gelap' : 'Switch Light / Dark Mode',
+        meta: appearance === 'light' ? 'LIGHT → DARK' : 'DARK → LIGHT',
+        icon: appearance === 'light' ? <Moon size={15} /> : <Sun size={15} />,
+        run: () => {
+          onToggleAppearance();
+          onClose();
+        },
+      });
+    }
+
     if (canInstallPwa) {
       actions.push({
         id: 'act-install',
@@ -311,7 +340,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     favorites,
     t,
     ui,
+    lang,
     unit,
+    appearance,
+    onToggleAppearance,
     batterySaver,
     canInstallPwa,
     citySuffix,
@@ -371,7 +403,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       aria-modal="true"
       aria-label="Command Palette"
     >
-      <div className={styles.dialog} onClick={(e) => e.stopPropagation()} onKeyDown={handleKeyDown}>
+      <div
+        ref={dialogRef}
+        className={styles.dialog}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={handleKeyDown}
+        tabIndex={-1}
+      >
         <div className={styles.inputRow}>
           {searchingGeo ? (
             <Loader2 size={17} color="#38bdf8" className="spinning" />

@@ -56,7 +56,13 @@ export const StickyWeatherPill: React.FC<StickyWeatherPillProps> = ({
   return (
     <div className="sticky-weather-pill-container">
       <div className="glass-card sticky-pill">
-        <div className="pill-left" onClick={scrollToTop} title={t.scrollToTop}>
+        <button
+          type="button"
+          className="pill-left pill-left-btn"
+          onClick={scrollToTop}
+          title={t.scrollToTop}
+          aria-label={`${weather.name} ${Math.round(weather.main.temp)}${unitSymbol} — ${t.scrollToTop}`}
+        >
           <MiniWeatherIcon weatherId={condition.id} isNight={isNight} size={22} />
           <div className="pill-text-info">
             <span className="pill-city">
@@ -64,16 +70,34 @@ export const StickyWeatherPill: React.FC<StickyWeatherPillProps> = ({
             </span>
             <span className="pill-desc">{translatedDesc}</span>
           </div>
-        </div>
+        </button>
 
         <div className="pill-actions">
-          <button className="pill-action-btn" onClick={onOpenComparison} title={t.compareButton}>
+          <button
+            type="button"
+            className="pill-action-btn"
+            onClick={onOpenComparison}
+            title={t.compareButton}
+            aria-label={t.compareButton}
+          >
             <ArrowRightLeft size={14} />
           </button>
-          <button className="pill-action-btn" onClick={focusSearch} title={t.searchPlaceholder}>
+          <button
+            type="button"
+            className="pill-action-btn"
+            onClick={focusSearch}
+            title={t.searchPlaceholder}
+            aria-label={t.searchPlaceholder}
+          >
             <Search size={14} />
           </button>
-          <button className="pill-action-btn scroll-top-btn" onClick={scrollToTop} title={t.scrollToTop}>
+          <button
+            type="button"
+            className="pill-action-btn scroll-top-btn"
+            onClick={scrollToTop}
+            title={t.scrollToTop}
+            aria-label={t.scrollToTop}
+          >
             <ArrowUp size={14} />
           </button>
         </div>

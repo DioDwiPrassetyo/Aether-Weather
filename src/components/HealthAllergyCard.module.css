@@ -1,7 +1,7 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   padding: 18px;
 }
 
@@ -35,6 +35,16 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+.gridStrip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1024px) {
+  .gridStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .tile {
@@ -134,5 +144,96 @@
 
   .card {
     padding: 14px;
+  }
+}
+
+:global(html[data-appearance="light"]) .title,
+:global(html[data-appearance="light"]) .bigVal {
+  color: #0f172a;
+}
+
+:global(html[data-appearance="light"]) .tileLabel {
+  color: #1e293b;
+}
+
+:global(html[data-appearance="light"]) .subtitle,
+:global(html[data-appearance="light"]) .subVal,
+:global(html[data-appearance="light"]) .breakdown {
+  color: #475569;
+}
+
+:global(html[data-appearance="light"]) .tile {
+  background: rgba(15, 23, 42, 0.035);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+:global(html[data-appearance="light"]) .breakdown {
+  border-top-color: rgba(15, 23, 42, 0.08);
+}
+
+:global(html[data-appearance="light"]) .bLow {
+  color: #047857;
+}
+
+:global(html[data-appearance="light"]) .bMod {
+  color: #b45309;
+}
+
+:global(html[data-appearance="light"]) .bHigh {
+  color: #c2410c;
+}
+
+:global(html[data-appearance="light"]) .bDanger {
+  color: #b91c1c;
+}
+
+.skeletonTile {
+  min-height: 98px;
+  justify-content: space-between;
+}
+
+.skelLineShort,
+.skelLineBig,
+.skelLineSub {
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.1) 25%,
+    rgba(148, 163, 184, 0.2) 50%,
+    rgba(148, 163, 184, 0.1) 75%
+  );
+  background-size: 200% 100%;
+  animation: healthSkelShimmer 1.6s ease-in-out infinite;
+}
+
+.skelLineShort {
+  width: 58%;
+  height: 12px;
+}
+
+.skelLineBig {
+  width: 42%;
+  height: 24px;
+}
+
+.skelLineSub {
+  width: 78%;
+  height: 10px;
+}
+
+@keyframes healthSkelShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skelLineShort,
+  .skelLineBig,
+  .skelLineSub {
+    animation: none;
   }
 }

@@ -11,6 +11,7 @@ interface EarthquakeMonitorCardProps {
   cityLon: number;
   cityName: string;
   lang: Language;
+  maxItems?: number;
 }
 
 function calcDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -39,6 +40,7 @@ export const EarthquakeMonitorCard: React.FC<EarthquakeMonitorCardProps> = ({
   cityLon,
   cityName,
   lang,
+  maxItems = 6,
 }) => {
   const [events, setEvents] = useState<EarthquakeEvent[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -78,8 +80,8 @@ export const EarthquakeMonitorCard: React.FC<EarthquakeMonitorCardProps> = ({
     if (filter === 'BMKG') list = list.filter((e) => e.source === 'BMKG');
     else if (filter === 'USGS') list = list.filter((e) => e.source === 'USGS');
     else if (filter === 'nearest') list.sort((a, b) => a.distanceKm - b.distanceKm);
-    return list.slice(0, 6);
-  }, [enriched, filter]);
+    return list.slice(0, maxItems);
+  }, [enriched, filter, maxItems]);
 
   return (
     <section
@@ -197,7 +199,8 @@ export const EarthquakeMonitorCard: React.FC<EarthquakeMonitorCardProps> = ({
 
                   {ev.tsunamiWarning && (
                     <span className={styles.tsunamiTag}>
-                      ⚠ {isId ? 'BERPOTENSI TSUNAMI' : 'TSUNAMI ADVISORY'}
+                      <AlertTriangle size={11} aria-hidden="true" />{' '}
+                      {isId ? 'BERPOTENSI TSUNAMI' : 'TSUNAMI ADVISORY'}
                     </span>
                   )}
                 </div>

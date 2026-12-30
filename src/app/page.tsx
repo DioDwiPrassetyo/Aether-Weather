@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { WeatherDashboardClient } from '@/components/WeatherDashboardClient';
 
 type PageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -42,5 +41,5 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 }
 
 export default function WeatherPage() {
-  return <WeatherDashboardClient />;
+  return null;
 }

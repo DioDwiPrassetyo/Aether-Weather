@@ -21,6 +21,8 @@ import {
   BatteryCharging,
   Download,
   Command,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { GeocodingResult, UnitType } from '@/types/weather';
 import {
@@ -103,8 +105,11 @@ interface HeaderProps {
   onOpenComparison: () => void;
   onOpenShare?: () => void;
   onOpenCommandPalette?: () => void;
+  appearance?: 'dark' | 'light';
+  onToggleAppearance?: () => void;
   batterySaver?: boolean;
   onToggleBatterySaver?: () => void;
+  lastUpdatedAt?: number | null;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
   onShowToast?: (msg: string, type?: 'info' | 'success' | 'error') => void;
@@ -132,8 +137,11 @@ export const Header: React.FC<HeaderProps> = ({
   onClearRecent,
   onOpenComparison,
   onOpenCommandPalette,
+  appearance = 'dark',
+  onToggleAppearance,
   batterySaver = false,
   onToggleBatterySaver,
+  lastUpdatedAt = null,
   canInstallPwa = false,
   onInstallPwa,
   onShowToast,
@@ -175,7 +183,20 @@ export const Header: React.FC<HeaderProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const controlCenterRef = useRef<HTMLDivElement | null>(null);
+  const controlPopoverRef = useRef<HTMLDivElement | null>(null);
+  const alertSettingsRef = useRef<HTMLElement | null>(null);
   const recognitionRef = useRef<any>(null);
+
+  // Sync inert attribute on closed Control Center popover so hidden buttons are skipped by keyboard Tab
+  useEffect(() => {
+    const el = controlPopoverRef.current;
+    if (!el) return;
+    if (showControlCenter) {
+      el.removeAttribute('inert');
+    } else {
+      el.setAttribute('inert', '');
+    }
+  }, [showControlCenter]);
 
   // Check speech recognition & notification support on mount
   useEffect(() => {
@@ -286,7 +307,7 @@ export const Header: React.FC<HeaderProps> = ({
       setNotificationActive(true);
       setNotifState({ supported: true, active: true, permission: 'granted' });
       setShowAlertSettings(true);
-      sendWeatherNotification('🌤️ WeatherAether', {
+      sendWeatherNotification('WeatherAether', {
         body:
           currentLang === 'id'
             ? 'Peringatan cuaca pilihan Anda akan dikirim saat aplikasi terbuka.'
@@ -299,10 +320,24 @@ export const Header: React.FC<HeaderProps> = ({
     }
   };
 
-  // Keyboard shortcut '/'
+  // Keyboard shortcut '/' (never hijack when typing inside inputs, textareas, or editable elements)
   useEffect(() => {
     const handleGlobalKey = (e: KeyboardEvent) => {
-      if (e.key === '/' && document.activeElement !== inputRef.current) {
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+
+      if (e.key === 'Escape') {
+        if (showAlertSettings) setShowAlertSettings(false);
+        if (showControlCenter) setShowControlCenter(false);
+        if (showLangMenu) setShowLangMenu(false);
+        return;
+      }
+
+      if (e.key === '/' && !isEditable && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         inputRef.current?.focus();
         inputRef.current?.select();
@@ -310,25 +345,34 @@ export const Header: React.FC<HeaderProps> = ({
     };
     window.addEventListener('keydown', handleGlobalKey);
     return () => window.removeEventListener('keydown', handleGlobalKey);
-  }, []);
+  }, [showAlertSettings, showControlCenter, showLangMenu]);
 
   // Click outside to close dropdowns
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const targetNode = e.target as Node;
+      if (containerRef.current && !containerRef.current.contains(targetNode)) {
         setShowSuggestions(false);
         setIsInputFocused(false);
       }
-      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+      if (langMenuRef.current && !langMenuRef.current.contains(targetNode)) {
         setShowLangMenu(false);
       }
-      if (controlCenterRef.current && !controlCenterRef.current.contains(e.target as Node)) {
+      if (controlCenterRef.current && !controlCenterRef.current.contains(targetNode)) {
         setShowControlCenter(false);
+      }
+      if (
+        showAlertSettings &&
+        alertSettingsRef.current &&
+        !alertSettingsRef.current.contains(targetNode) &&
+        !(controlCenterRef.current && controlCenterRef.current.contains(targetNode))
+      ) {
+        setShowAlertSettings(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [showAlertSettings]);
 
   useEffect(() => {
     return () => {
@@ -577,30 +621,30 @@ export const Header: React.FC<HeaderProps> = ({
                   <div
                     key={`${item.lat}-${item.lon}-${idx}`}
                     className="autocomplete-item recent-item"
-                    onClick={() => {
-                      setQuery(item.name);
-                      setIsInputFocused(false);
-                      onSelectRecent(item);
-                    }}
                   >
-                    <div className="item-left">
-                      <History size={14} color="#94a3b8" />
-                      <span className="item-city">{item.name}</span>
-                    </div>
-                    <div className="recent-item-right">
+                    <button
+                      type="button"
+                      className="recent-item-main-btn"
+                      onClick={() => {
+                        setQuery(item.name);
+                        setIsInputFocused(false);
+                        onSelectRecent(item);
+                      }}
+                    >
+                      <span className="item-left">
+                        <History size={14} color="#94a3b8" aria-hidden="true" />
+                        <span className="item-city">{item.name}</span>
+                      </span>
                       <span className="item-country">{item.country}</span>
-                      <button
-                        type="button"
-                        className="remove-recent-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRemoveRecent(item.name);
-                        }}
-                        aria-label={`Remove ${item.name}`}
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
+                    </button>
+                    <button
+                      type="button"
+                      className="remove-recent-btn"
+                      onClick={() => onRemoveRecent(item.name)}
+                      aria-label={`Remove ${item.name}`}
+                    >
+                      <X size={13} />
+                    </button>
                   </div>
                 ))}
               </>
@@ -785,11 +829,22 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Keep mounted while hidden so AmbientSoundEngine audio keeps playing smoothly */}
           <div
+            ref={controlPopoverRef}
             className={`control-center-popover ${showControlCenter ? 'open' : 'closed'}`}
             aria-hidden={!showControlCenter}
           >
             <div className="cc-header">
-              <span>{ui.controlCenter}</span>
+              <span>
+                {ui.controlCenter}
+                {lastUpdatedAt && (
+                  <small style={{ marginLeft: 8, opacity: 0.72, fontWeight: 500 }}>
+                    {new Date(lastUpdatedAt).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </small>
+                )}
+              </span>
               <button
                 type="button"
                 className="cc-refresh-btn"
@@ -803,16 +858,49 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
 
-            {/* Ambient Sound Engine */}
-            <div className="cc-row">
-              <span className="cc-row-label">{ui.soundscape}</span>
-              <AmbientSoundEngine
-                weatherId={weatherId}
-                isNight={isNight}
-                windSpeedKmh={windSpeedKmh}
-                lang={currentLang}
-              />
-            </div>
+            {/* Inline Ambient Sound Engine (zero nested popover overlap) */}
+            <AmbientSoundEngine
+              weatherId={weatherId}
+              isNight={isNight}
+              windSpeedKmh={windSpeedKmh}
+              lang={currentLang}
+              inline
+            />
+
+            {/* Daylight / Dark Appearance Toggle */}
+            {onToggleAppearance && (
+              <button
+                type="button"
+                className={`cc-action-row ${appearance === 'light' ? 'active' : ''}`}
+                onClick={onToggleAppearance}
+                aria-pressed={appearance === 'light'}
+              >
+                <div className="cc-action-left">
+                  {appearance === 'light' ? (
+                    <Sun size={15} color="#f59e0b" />
+                  ) : (
+                    <Moon size={15} color="#38bdf8" />
+                  )}
+                  <div>
+                    <div className="cc-action-title">
+                      {currentLang === 'id' || currentLang === 'ms' ? 'Mode Tampilan' : 'Appearance'}
+                    </div>
+                    <div className="cc-action-sub">
+                      {appearance === 'light'
+                        ? currentLang === 'id' || currentLang === 'ms'
+                          ? 'Swiss Daylight (Terang)'
+                          : 'Swiss Daylight (Light)'
+                        : currentLang === 'id' || currentLang === 'ms'
+                          ? 'Atmosfer Gelap Adaptif'
+                          : 'Adaptive Dark Telemetry'}
+                    </div>
+                  </div>
+                </div>
+                <span className={`cc-pill-state ${appearance === 'light' ? 'on' : ''}`}>
+                  {appearance === 'light' ? 'LIGHT' : 'DARK'}
+                </span>
+              </button>
+            )}
 
             {/* Battery Saver / Reduced Motion */}
             {onToggleBatterySaver && (
@@ -903,11 +991,23 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
         {showAlertSettings && notifState.active && (
           <section
+            ref={alertSettingsRef}
             className="alert-notification-settings"
             id="alert-notification-settings"
+            role="dialog"
             aria-label={currentLang === 'id' ? 'Preferensi peringatan' : 'Alert preferences'}
           >
-            <h3>{currentLang === 'id' ? 'Peringatan cuaca' : 'Weather alerts'}</h3>
+            <div className="alert-settings-header">
+              <h3>{currentLang === 'id' ? 'Peringatan cuaca' : 'Weather alerts'}</h3>
+              <button
+                type="button"
+                className="alert-settings-close-btn"
+                onClick={() => setShowAlertSettings(false)}
+                aria-label={currentLang === 'id' ? 'Tutup preferensi peringatan' : 'Close alert preferences'}
+              >
+                <X size={14} />
+              </button>
+            </div>
             <p>
               {currentLang === 'id'
                 ? 'Notifikasi hanya muncul saat aplikasi terbuka. Bukan layanan peringatan resmi.'

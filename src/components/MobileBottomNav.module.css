@@ -46,4 +46,19 @@
     text-overflow: ellipsis;
     max-width: 100%;
   }
+
+  :global(html[data-appearance="light"]) .nav {
+    background: rgba(255, 255, 255, 0.96);
+    border-top-color: rgba(15, 23, 42, 0.12);
+    box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.1);
+  }
+
+  :global(html[data-appearance="light"]) .item {
+    color: #475569;
+  }
+
+  :global(html[data-appearance="light"]) .itemActive {
+    color: #0284c7;
+    background: rgba(2, 132, 199, 0.12);
+  }
 }

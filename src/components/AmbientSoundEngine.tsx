@@ -33,6 +33,7 @@ interface AmbientSoundEngineProps {
   isNight?: boolean;
   windSpeedKmh?: number;
   lang?: Language;
+  inline?: boolean;
 }
 
 export const AmbientSoundEngine: React.FC<AmbientSoundEngineProps> = ({
@@ -40,6 +41,7 @@ export const AmbientSoundEngine: React.FC<AmbientSoundEngineProps> = ({
   isNight = false,
   windSpeedKmh = 10,
   lang = 'id',
+  inline = false,
 }) => {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [volume, setVolume] = useState<number>(0.45);
@@ -53,6 +55,7 @@ export const AmbientSoundEngine: React.FC<AmbientSoundEngineProps> = ({
   const nightGainRef = useRef<GainNode | null>(null);
   const thunderGainRef = useRef<GainNode | null>(null);
   const noiseSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const scheduledNodesRef = useRef<AudioScheduledSourceNode[]>([]);
 
   const dropIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const cricketIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -198,6 +201,7 @@ export const AmbientSoundEngine: React.FC<AmbientSoundEngineProps> = ({
       thunderGainRef.current = thunderGain;
 
       noiseSourceRef.current = rainSource;
+      scheduledNodesRef.current = [rainSource, windSource, windLfo, nightOsc];
     }
 
     if (audioCtxRef.current.state === 'suspended') {
@@ -451,18 +455,40 @@ export const AmbientSoundEngine: React.FC<AmbientSoundEngineProps> = ({
     }
   };
 
-  // Close popover when clicking outside
+  // Clean up Web Audio context & looping nodes completely on unmount
   useEffect(() => {
+    return () => {
+      if (dropIntervalRef.current) clearInterval(dropIntervalRef.current);
+      if (cricketIntervalRef.current) clearInterval(cricketIntervalRef.current);
+      if (thunderIntervalRef.current) clearInterval(thunderIntervalRef.current);
+      if (birdIntervalRef.current) clearInterval(birdIntervalRef.current);
+
+      scheduledNodesRef.current.forEach((node) => {
+        try {
+          node.stop();
+          node.disconnect();
+        } catch {}
+      });
+      scheduledNodesRef.current = [];
+
+      if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+        void audioCtxRef.current.close().catch(() => {});
+      }
+      audioCtxRef.current = null;
+    };
+  }, []);
+
+  // Close popover when clicking outside (floating mode only)
+  useEffect(() => {
+    if (inline || !isOpen) return;
     const handleOutsideClick = (e: MouseEvent) => {
       if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleOutsideClick);
-    }
+    document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [isOpen]);
+  }, [isOpen, inline]);
 
   const activeMode = resolvedMode();
   const langKey: 'id' | 'en' = lang === 'id' || lang === 'ms' ? 'id' : 'en';
@@ -475,6 +501,108 @@ export const AmbientSoundEngine: React.FC<AmbientSoundEngineProps> = ({
     thunder: { id: 'Badai Petir', en: 'Thunderstorm' },
     blizzard: { id: 'Badai Salju', en: 'Arctic Blizzard' },
   };
+
+  const activeLabel =
+    isPlaying
+      ? (preset === 'auto'
+          ? presetLabels[activeMode]?.[langKey]
+          : presetLabels[preset]?.[langKey]) || (langKey === 'id' ? 'Aktif' : 'Active')
+      : langKey === 'id'
+        ? 'Suara Alami'
+        : 'Soundscape';
+
+  const presetItems: { id: AmbientSoundPreset; icon: React.ReactNode; label: string }[] = [
+    { id: 'auto', icon: <Sparkles size={13} color="#facc15" />, label: presetLabels.auto[langKey] },
+    { id: 'calm', icon: <SunMedium size={13} color="#f59e0b" />, label: presetLabels.calm[langKey] },
+    { id: 'rain', icon: <CloudRain size={13} color="#38bdf8" />, label: presetLabels.rain[langKey] },
+    { id: 'wind', icon: <Wind size={13} color="#34d399" />, label: presetLabels.wind[langKey] },
+    { id: 'night', icon: <Moon size={13} color="#c084fc" />, label: presetLabels.night[langKey] },
+    { id: 'thunder', icon: <CloudLightning size={13} color="#fbbf24" />, label: presetLabels.thunder[langKey] },
+    { id: 'blizzard', icon: <Snowflake size={13} color="#bae6fd" />, label: presetLabels.blizzard[langKey] },
+  ];
+
+  if (inline) {
+    return (
+      <div className="ambient-inline-box" ref={popoverRef}>
+        <div className="ambient-inline-top">
+          <button
+            type="button"
+            className={`ambient-inline-toggle ${isPlaying ? 'playing' : ''}`}
+            onClick={handleTogglePlay}
+            aria-pressed={isPlaying}
+            aria-label={langKey === 'id' ? 'Putar atau jeda suara alami' : 'Toggle ambient audio'}
+          >
+            {isPlaying ? (
+              <span className="soundwave-anim" aria-hidden="true">
+                <span className="sw-bar bar-1"></span>
+                <span className="sw-bar bar-2"></span>
+                <span className="sw-bar bar-3"></span>
+                <span className="sw-bar bar-4"></span>
+              </span>
+            ) : (
+              <VolumeX size={14} aria-hidden="true" />
+            )}
+            <span>{activeLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`ambient-inline-expand-btn ${isOpen ? 'open' : ''}`}
+            onClick={() => setIsOpen((prev) => !prev)}
+            aria-expanded={isOpen}
+            aria-label={langKey === 'id' ? 'Pengaturan suara alami' : 'Soundscape settings'}
+          >
+            <Sliders size={12} aria-hidden="true" />
+            <span>{isOpen ? (langKey === 'id' ? 'Tutup' : 'Hide') : `${Math.round(volume * 100)}%`}</span>
+          </button>
+        </div>
+
+        {isOpen && (
+          <div className="ambient-inline-drawer">
+            <div className="audio-volume-control">
+              <div className="volume-label-row">
+                <span className="vol-text">
+                  {volume === 0 ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                  {langKey === 'id' ? 'Volume' : 'Volume'}
+                </span>
+                <span className="vol-pct">{Math.round(volume * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={volume}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value);
+                  setVolume(val);
+                  if (!isPlaying && val > 0) {
+                    void startAudio();
+                  }
+                }}
+                className="audio-volume-slider"
+                aria-label="Volume Slider"
+              />
+            </div>
+
+            <div className="ambient-inline-presets">
+              {presetItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`ambient-inline-preset-btn ${preset === item.id ? 'active' : ''}`}
+                  onClick={() => void handleSelectPreset(item.id)}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="ambient-sound-engine" ref={popoverRef}>

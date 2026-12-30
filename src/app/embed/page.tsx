@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { Droplets, Wind, Gauge } from 'lucide-react';
 import { fetchCurrentWeather, I18N, wmoCodeToCondition } from '@/utils/weatherUtils';
 import { UnitType } from '@/types/weather';
 
@@ -11,8 +12,9 @@ interface WidgetWeatherState {
   temp: number;
   condition: string;
   humidity: number;
-  windKmh: number;
+  windVal: number;
   pressure: number;
+  isFallback?: boolean;
 }
 
 function EmbedWidgetContent() {
@@ -40,10 +42,9 @@ function EmbedWidgetContent() {
               ? I18N.translate(res.weather[0]?.description || 'clear sky')
               : res.weather[0]?.description || 'Clear sky',
           humidity: res.main.humidity,
-          windKmh: Math.round(
-            unitParam === 'metric' ? res.wind.speed * 3.6 : res.wind.speed * 1.609
-          ),
+          windVal: Math.round(unitParam === 'metric' ? res.wind.speed * 3.6 : res.wind.speed),
           pressure: res.main.pressure,
+          isFallback: false,
         });
       } catch {
         // Fallback to Open-Meteo geocoding + forecast so widget works even without OWM key limits
@@ -60,7 +61,7 @@ function EmbedWidgetContent() {
           };
           const tUnit = unitParam === 'imperial' ? 'fahrenheit' : 'celsius';
           const wRes = await fetch(
-            `https://api.open-meteo.com/v1/forecast?latitude=${hit.latitude}&longitude=${hit.longitude}&current=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,weather_code&temperature_unit=${tUnit}&wind_speed_unit=kmh`
+            `https://api.open-meteo.com/v1/forecast?latitude=${hit.latitude}&longitude=${hit.longitude}&current=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,weather_code&temperature_unit=${tUnit}&wind_speed_unit=${unitParam === 'imperial' ? 'mph' : 'kmh'}`
           );
           const wJson = await wRes.json();
           if (cancelled) return;
@@ -75,19 +76,21 @@ function EmbedWidgetContent() {
                 ? I18N.translate(condObj.description)
                 : condObj.description,
             humidity: Math.round(Number(wJson?.current?.relative_humidity_2m ?? 70)),
-            windKmh: Math.round(Number(wJson?.current?.wind_speed_10m ?? 12)),
+            windVal: Math.round(Number(wJson?.current?.wind_speed_10m ?? 12)),
             pressure: Math.round(Number(wJson?.current?.surface_pressure ?? 1013)),
+            isFallback: false,
           });
         } catch {
           if (cancelled) return;
           setData({
             city: cityParam,
             country: '',
-            temp: 28,
-            condition: langParam === 'id' ? 'Cerah Berawan' : 'Partly Cloudy',
+            temp: unitParam === 'imperial' ? 82 : 28,
+            condition: langParam === 'id' ? 'Data Offline' : 'Offline Estimate',
             humidity: 70,
-            windKmh: 12,
+            windVal: unitParam === 'imperial' ? 7 : 12,
             pressure: 1012,
+            isFallback: true,
           });
         }
       }
@@ -175,9 +178,16 @@ function EmbedWidgetContent() {
                 : 'rgba(255, 255, 255, 0.05)',
           }}
         >
-          <span>💧 {data.humidity}%</span>
-          <span>💨 {data.windKmh} km/h</span>
-          <span>🧭 {data.pressure} hPa</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <Droplets size={12} aria-hidden="true" /> {data.humidity}%
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <Wind size={12} aria-hidden="true" /> {data.windVal}{' '}
+            {unitParam === 'imperial' ? 'mph' : langParam === 'id' ? 'km/j' : 'km/h'}
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <Gauge size={12} aria-hidden="true" /> {data.pressure} hPa
+          </span>
         </div>
       )}
 
@@ -202,7 +212,7 @@ function EmbedWidgetContent() {
         >
           ✦ WeatherAether Live
         </a>
-        <span>Real-Time Telemetry</span>
+        <span>{data?.isFallback ? 'Offline Est.' : 'Real-Time Telemetry'}</span>
       </div>
     </div>
   );

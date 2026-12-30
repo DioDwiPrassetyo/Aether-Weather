@@ -57,3 +57,23 @@
   background: rgba(56, 189, 248, 0.12);
   color: #ffffff;
 }
+
+:global(html[data-appearance="light"]) .titleRow {
+  color: #0f172a;
+}
+
+:global(html[data-appearance="light"]) .sub {
+  color: #475569;
+}
+
+:global(html[data-appearance="light"]) .btn {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: rgba(15, 23, 42, 0.04);
+  color: #0f172a;
+}
+
+:global(html[data-appearance="light"]) .btn:hover {
+  border-color: rgba(2, 132, 199, 0.45);
+  background: rgba(2, 132, 199, 0.1);
+  color: #0369a1;
+}

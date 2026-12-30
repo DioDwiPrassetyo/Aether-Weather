@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { WeatherDashboardClient } from '@/components/WeatherDashboardClient';
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') || 'https://weatheraether.vercel.app';
@@ -60,12 +59,9 @@ export default async function CityWeatherPage({ params }: CityPageProps) {
   };
 
   return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(cityJsonLd) }}
-      />
-      <WeatherDashboardClient section="overview" initialCity={city} />
-    </>
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(cityJsonLd) }}
+    />
   );
 }

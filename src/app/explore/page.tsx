@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { WeatherDashboardClient } from '@/components/WeatherDashboardClient';
 
 export const metadata: Metadata = {
   title: 'Mesin Waktu Iklim 50 Tahun, Kuis Kota Misteri & Studio Widget — WeatherAether',
@@ -8,6 +7,6 @@ export const metadata: Metadata = {
 };
 
 export default function ExplorePage() {
-  return <WeatherDashboardClient section="explore" />;
+  return null;
 }
 

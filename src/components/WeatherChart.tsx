@@ -20,9 +20,10 @@ interface WeatherChartProps {
   timezoneOffset: number;
   unit: UnitType;
   lang?: Language;
+  onSelectHour?: (index: number) => void;
 }
 
-type ChartMetricMode = 'temp' | 'rain' | 'wind';
+type ChartMetricMode = 'temp' | 'rain' | 'wind' | 'humidity';
 
 interface ChartPoint {
   index: number;
@@ -31,6 +32,7 @@ interface ChartPoint {
   yFeels: number;
   yRain: number;
   yWind: number;
+  yHumidity: number;
   temp: number;
   feelsLike: number;
   pop: number; // 0 - 100
@@ -54,14 +56,16 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
   timezoneOffset,
   unit,
   lang = 'id',
+  onSelectHour,
 }) => {
   const t = getTranslation(lang);
+  const isId = lang === 'id' || lang === 'ms';
   const [metricMode, setMetricMode] = useState<ChartMetricMode>('temp');
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const unitSymbol = unit === 'metric' ? '°C' : '°F';
-  const speedUnit = unit === 'metric' ? (lang === 'id' ? 'km/j' : 'km/h') : 'mph';
+  const speedUnit = unit === 'metric' ? (isId ? 'km/j' : 'km/h') : 'mph';
 
   // 24 slots = 24 consecutive 1-hour forecast slots
   const chartSlots = useMemo(() => items.slice(0, 24), [items]);
@@ -129,6 +133,8 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
           : Math.round(item.wind.gust)
         : null;
       const yWind = paddingTop + curveHeight - (windVal / maxWind) * (curveHeight - 12);
+      const humVal = Math.max(0, Math.min(100, item.main.humidity || 0));
+      const yHumidity = paddingTop + curveHeight - (humVal / 100) * curveHeight;
 
       const date = new Date((item.dt + timezoneOffset) * 1000);
       const hour = date.getUTCHours();
@@ -158,6 +164,7 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
         yFeels,
         yRain,
         yWind,
+        yHumidity,
         temp: itemTemp,
         feelsLike: itemFeels,
         pop: popVal,
@@ -223,6 +230,10 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
   // Rain probability spline
   const rainPathD = getSmoothPath(points.map((p) => ({ x: p.x, y: p.yRain })));
 
+  // Humidity curve & area
+  const humidityPathD = getSmoothPath(points.map((p) => ({ x: p.x, y: p.yHumidity })));
+  const humidityAreaD = `${humidityPathD} L ${points[points.length - 1].x} ${height - paddingBottom} L ${points[0].x} ${height - paddingBottom} Z`;
+
   // Pointer interaction
   const handlePointerMove = (clientX: number) => {
     if (!svgRef.current) return;
@@ -255,6 +266,21 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
     setHoverIndex(null);
   };
 
+  const handleSvgKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setHoverIndex((prev) => (prev === null ? 0 : Math.min(points.length - 1, prev + 1)));
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setHoverIndex((prev) => (prev === null ? points.length - 1 : Math.max(0, prev - 1)));
+    } else if (e.key === 'Enter' && hoverIndex !== null && onSelectHour) {
+      e.preventDefault();
+      onSelectHour(hoverIndex);
+    } else if (e.key === 'Escape') {
+      setHoverIndex(null);
+    }
+  };
+
   const activePoint = hoverIndex !== null ? points[hoverIndex] : null;
 
   return (
@@ -273,7 +299,7 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
           </div>
         </div>
 
-        {/* Mode Switcher Tabs */}
+        {/* Mode Switcher Tabs (4 concise 1-row controls — never wraps) */}
         <div className="chart-mode-pill-group" role="tablist">
           <button
             type="button"
@@ -281,9 +307,10 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
             aria-selected={metricMode === 'temp'}
             className={`chart-mode-btn ${metricMode === 'temp' ? 'active' : ''}`}
             onClick={() => setMetricMode('temp')}
+            title={t.chartTempMode}
           >
-            <Thermometer size={13} />
-            <span>{t.chartTempMode}</span>
+            <Thermometer size={12} aria-hidden="true" />
+            <span>{isId ? 'Suhu' : 'Temp'}</span>
           </button>
           <button
             type="button"
@@ -291,9 +318,10 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
             aria-selected={metricMode === 'rain'}
             className={`chart-mode-btn ${metricMode === 'rain' ? 'active' : ''}`}
             onClick={() => setMetricMode('rain')}
+            title={t.chartRainMode}
           >
-            <CloudRain size={13} />
-            <span>{t.chartRainMode}</span>
+            <CloudRain size={12} aria-hidden="true" />
+            <span>{isId ? 'Hujan' : 'Rain'}</span>
           </button>
           <button
             type="button"
@@ -301,9 +329,21 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
             aria-selected={metricMode === 'wind'}
             className={`chart-mode-btn ${metricMode === 'wind' ? 'active' : ''}`}
             onClick={() => setMetricMode('wind')}
+            title={t.chartWindMode}
           >
-            <Wind size={13} />
-            <span>{t.chartWindMode}</span>
+            <Wind size={12} aria-hidden="true" />
+            <span>{isId ? 'Angin' : 'Wind'}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={metricMode === 'humidity'}
+            className={`chart-mode-btn ${metricMode === 'humidity' ? 'active' : ''}`}
+            onClick={() => setMetricMode('humidity')}
+            title={isId ? 'Kelembapan 24 Jam' : '24h Humidity'}
+          >
+            <Droplets size={12} aria-hidden="true" />
+            <span>{isId ? 'Lembap' : 'Humid'}</span>
           </button>
         </div>
       </div>
@@ -351,10 +391,20 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
           ref={svgRef}
           viewBox={`0 0 ${width} ${height}`}
           className="chart-svg"
+          style={onSelectHour ? { cursor: 'pointer' } : undefined}
+          tabIndex={0}
+          role="img"
+          aria-label={t.chartTitle}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
+          onClick={() => {
+            if (hoverIndex !== null && onSelectHour) {
+              onSelectHour(hoverIndex);
+            }
+          }}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleMouseLeave}
+          onKeyDown={handleSvgKeyDown}
           preserveAspectRatio="xMidYMid meet"
         >
           <defs>
@@ -393,6 +443,13 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
               <stop offset="0%" stopColor="#a855f7" stopOpacity="0.9" />
               <stop offset="60%" stopColor="#38bdf8" stopOpacity="0.65" />
               <stop offset="100%" stopColor="#0284c7" stopOpacity="0.25" />
+            </linearGradient>
+
+            {/* Area Fill Gradient - Humidity */}
+            <linearGradient id="chartHumidityGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#818cf8" stopOpacity="0.44" />
+              <stop offset="55%" stopColor="#38bdf8" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
@@ -567,6 +624,53 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
                         </g>
                       </g>
                     )}
+                  </g>
+                );
+              })}
+            </>
+          )}
+
+          {/* MODE: HUMIDITY 24H CURVE */}
+          {metricMode === 'humidity' && (
+            <>
+              <path d={humidityAreaD} fill="url(#chartHumidityGradient)" />
+              <path
+                key={`hum-${humidityPathD.slice(0, 24)}`}
+                d={humidityPathD}
+                pathLength={100}
+                className="svg-stroke-draw"
+                fill="none"
+                stroke="#818cf8"
+                strokeWidth="3"
+                strokeLinecap="round"
+                filter="url(#neonGlow)"
+              />
+              {points.map((pt, idx) => {
+                const isHovered = hoverIndex === idx;
+                const isNearHover =
+                  hoverIndex !== null && !isHovered && Math.abs(idx - hoverIndex) <= 1;
+                const showHumLabel =
+                  isHovered || ((idx % 4 === 0 || idx === points.length - 1) && !isNearHover);
+                return (
+                  <g key={`hum-pt-${idx}`}>
+                    {showHumLabel && (
+                      <text
+                        x={pt.x}
+                        y={pt.yHumidity - 10}
+                        textAnchor="middle"
+                        className="chart-val-text"
+                      >
+                        {pt.humidity}%
+                      </text>
+                    )}
+                    <circle
+                      cx={pt.x}
+                      cy={pt.yHumidity}
+                      r={isHovered ? 6 : showHumLabel ? 3.8 : 2}
+                      fill="#818cf8"
+                      stroke="#ffffff"
+                      strokeWidth={isHovered || showHumLabel ? '1.6' : '1'}
+                    />
                   </g>
                 );
               })}
@@ -772,7 +876,9 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
                     ? activePoint.yTemp
                     : metricMode === 'wind'
                       ? activePoint.yWind
-                      : activePoint.yRain
+                      : metricMode === 'humidity'
+                        ? activePoint.yHumidity
+                        : activePoint.yRain
                 }
                 r="10"
                 fill="none"
@@ -857,12 +963,24 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({
         {metricMode === 'wind' && (
           <div className="legend-chip">
             <span className="legend-dot legend-dot-wind"></span>
-            <span>{lang === 'id' ? 'Kecepatan & Arah Angin' : 'Wind Speed & Heading'}</span>
+            <span>{isId ? 'Kecepatan & Arah Angin' : 'Wind Speed & Heading'}</span>
+          </div>
+        )}
+        {metricMode === 'humidity' && (
+          <div className="legend-chip">
+            <span className="legend-dot" style={{ background: '#818cf8' }}></span>
+            <span>{isId ? 'Kelembapan Relatif 24 Jam (%)' : '24-Hour Relative Humidity (%)'}</span>
           </div>
         )}
 
         <span className="chart-touch-hint">
-          <span>{t.chartSubtitle}</span>
+          <span>
+            {onSelectHour
+              ? isId
+                ? 'Klik titik untuk detail jam'
+                : 'Click any point for hourly detail'
+              : t.chartSubtitle}
+          </span>
         </span>
       </div>
     </div>

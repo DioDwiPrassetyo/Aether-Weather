@@ -5,7 +5,6 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  CloudSun,
   LayoutDashboard,
   Radar,
   Plane,
@@ -15,6 +14,8 @@ import {
   Share2,
   ArrowLeftRight,
   ArrowUp,
+  Activity,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   CurrentWeatherResponse,
@@ -47,9 +48,11 @@ import {
   fetchMinutelyPrecipitation,
   fetchEnsembleForecast,
   fetchHealthAndUvTelemetry,
+  fetchDaily7DayForecast,
   MinutelyNowcastResult,
   EnsembleForecastResult,
   HealthUvTelemetry,
+  Daily7DayItem,
 } from '@/utils/extendedWeatherApi';
 import { WeatherCanvas } from '@/components/WeatherCanvas';
 import { Header, RecentSearchItem } from '@/components/Header';
@@ -63,21 +66,11 @@ import { WeatherAdvisor } from '@/components/WeatherAdvisor';
 import { WeatherChart } from '@/components/WeatherChart';
 import { MultiModelEnsembleCard } from '@/components/MultiModelEnsembleCard';
 import { HealthAllergyCard } from '@/components/HealthAllergyCard';
-import { RouteWeatherPlanner } from '@/components/RouteWeatherPlanner';
-import { EarthquakeMonitorCard } from '@/components/EarthquakeMonitorCard';
-import { DataExportBar } from '@/components/DataExportBar';
-import { CommandPalette } from '@/components/CommandPalette';
 import { DashboardSkeleton } from '@/components/DashboardSkeleton';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { ToastContainer, ToastMessage } from '@/components/Toast';
-import { HourlyDetailModal } from '@/components/HourlyDetailModal';
-import { CityComparisonModal } from '@/components/CityComparisonModal';
-import { ShareWeatherModal } from '@/components/ShareWeatherModal';
 import { LifestyleIndexes } from '@/components/LifestyleIndexes';
 import { AstronomyCard } from '@/components/AstronomyCard';
-import { AtmosphericInsightsCard } from '@/components/AtmosphericInsightsCard';
-import { AdvancedAtmosphericSuite } from '@/components/AdvancedAtmosphericSuite';
-import { CommunityGrowthSuite } from '@/components/CommunityGrowthSuite';
 import { StickyWeatherPill } from '@/components/StickyWeatherPill';
 import {
   DEFAULT_ALERT_PREFERENCES,
@@ -94,7 +87,23 @@ interface WeatherDashboardClientProps {
   initialCity?: string;
 }
 
-// Dynamically import Leaflet WeatherMap with SSR disabled
+// Dynamically import heavy modals & subpage suites for faster first-load TTI
+const SubpageLoadingCard = () => (
+  <div
+    className="glass-card surface-level-2"
+    style={{
+      minHeight: '220px',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      color: '#94a3b8',
+      fontSize: '0.84rem',
+    }}
+  >
+    <span>Memuat modul telemetri...</span>
+  </div>
+);
+
 const WeatherMap = dynamic(
   () => import('@/components/WeatherMap').then((mod) => mod.WeatherMap),
   {
@@ -116,12 +125,62 @@ const WeatherMap = dynamic(
   }
 );
 
+const RouteWeatherPlanner = dynamic(
+  () => import('@/components/RouteWeatherPlanner').then((mod) => mod.RouteWeatherPlanner),
+  { loading: SubpageLoadingCard }
+);
+
+const EarthquakeMonitorCard = dynamic(
+  () => import('@/components/EarthquakeMonitorCard').then((mod) => mod.EarthquakeMonitorCard),
+  { loading: SubpageLoadingCard }
+);
+
+const DataExportBar = dynamic(
+  () => import('@/components/DataExportBar').then((mod) => mod.DataExportBar)
+);
+
+const AtmosphericInsightsCard = dynamic(
+  () => import('@/components/AtmosphericInsightsCard').then((mod) => mod.AtmosphericInsightsCard),
+  { loading: SubpageLoadingCard }
+);
+
+const AdvancedAtmosphericSuite = dynamic(
+  () => import('@/components/AdvancedAtmosphericSuite').then((mod) => mod.AdvancedAtmosphericSuite),
+  { loading: SubpageLoadingCard }
+);
+
+const CommunityGrowthSuite = dynamic(
+  () => import('@/components/CommunityGrowthSuite').then((mod) => mod.CommunityGrowthSuite),
+  { loading: SubpageLoadingCard }
+);
+
+const CommandPalette = dynamic(
+  () => import('@/components/CommandPalette').then((mod) => mod.CommandPalette),
+  { ssr: false }
+);
+
+const HourlyDetailModal = dynamic(
+  () => import('@/components/HourlyDetailModal').then((mod) => mod.HourlyDetailModal),
+  { ssr: false }
+);
+
+const CityComparisonModal = dynamic(
+  () => import('@/components/CityComparisonModal').then((mod) => mod.CityComparisonModal),
+  { ssr: false }
+);
+
+const ShareWeatherModal = dynamic(
+  () => import('@/components/ShareWeatherModal').then((mod) => mod.ShareWeatherModal),
+  { ssr: false }
+);
+
 const STORAGE_KEYS = {
   UNIT: 'aether_next_unit',
   LANG: 'aether_next_lang',
   LANG_MODE: 'aether_next_lang_mode',
   DETECTED_COUNTRY: 'aether_detected_country',
   BATTERY_SAVER: 'aether_battery_saver',
+  APPEARANCE: 'aether_appearance_mode',
   FAVORITES: 'aether_next_favorites',
   RECENTS: 'aether_next_recents',
   LAST_CITY: 'aether_next_last_city',
@@ -152,7 +211,9 @@ export function WeatherDashboardClient({
   const [unit, setUnit] = useState<UnitType>('metric');
   const [lang, setLang] = useState<Language>('id');
   const [theme, setTheme] = useState<WeatherTheme>('siang');
+  const [appearance, setAppearance] = useState<'dark' | 'light'>('dark');
   const [batterySaver, setBatterySaver] = useState<boolean>(false);
+  const [overviewAdvisoryTab, setOverviewAdvisoryTab] = useState<'indexes' | 'advisor'>('indexes');
   const [currentWeather, setCurrentWeather] = useState<CurrentWeatherResponse | null>(null);
   const [forecast, setForecast] = useState<ForecastResponse | null>(null);
   const [hourlyItems, setHourlyItems] = useState<ForecastItem[]>([]);
@@ -160,6 +221,10 @@ export function WeatherDashboardClient({
   const [nowcast, setNowcast] = useState<MinutelyNowcastResult | null>(null);
   const [ensemble, setEnsemble] = useState<EnsembleForecastResult | null>(null);
   const [healthTelemetry, setHealthTelemetry] = useState<HealthUvTelemetry | null>(null);
+  const [daily7Day, setDaily7Day] = useState<Daily7DayItem[]>([]);
+  const [isExtendedLoading, setIsExtendedLoading] = useState<boolean>(true);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
+  const [compareTargetCity, setCompareTargetCity] = useState<string | null>(null);
   const [favorites, setFavorites] = useState<FavoriteLocation[]>([]);
   const [recentSearches, setRecentSearches] = useState<RecentSearchItem[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -173,6 +238,9 @@ export function WeatherDashboardClient({
   const unitRef = useRef<UnitType>('metric');
   const langRef = useRef<Language>('id');
   const requestIdRef = useRef(0);
+  const initialCityPropRef = useRef<string | undefined>(initialCityProp);
+  const lastHandledRouteCityRef = useRef<string | undefined>(initialCityProp);
+  initialCityPropRef.current = initialCityProp;
 
   // Modals, Command Palette & Preview state
   const [selectedHourlyIndex, setSelectedHourlyIndex] = useState<number | null>(null);
@@ -249,6 +317,7 @@ export function WeatherDashboardClient({
             : interpolateHourlyForecast(current, forecastRes.list, 24);
         setHourlyItems(resolvedHourly);
         setAirPollution(pollutionRes);
+        setLastUpdatedAt(Date.now());
 
         const nowUtc = Date.now() + new Date().getTimezoneOffset() * 60000;
         const cityTime = new Date(nowUtc + current.timezone * 1000);
@@ -448,8 +517,8 @@ export function WeatherDashboardClient({
       if (Array.isArray(parsed)) savedRecents = parsed;
     } catch {}
 
-    let initialCity = initialCityProp?.trim() || 'Jakarta';
-    if (!initialCityProp && typeof window !== 'undefined') {
+    let initialCity = initialCityPropRef.current?.trim() || 'Jakarta';
+    if (!initialCityPropRef.current && typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
       const queryCity = urlParams.get('city');
       if (queryCity && queryCity.trim()) {
@@ -514,6 +583,11 @@ export function WeatherDashboardClient({
       savedBatterySaver ? 'true' : 'false'
     );
 
+    const savedAppearance =
+      localStorage.getItem(STORAGE_KEYS.APPEARANCE) === 'light' ? 'light' : 'dark';
+    setAppearance(savedAppearance);
+    document.documentElement.setAttribute('data-appearance', savedAppearance);
+
     const handleOnline = () => setIsOffline(false);
     const handleOffline = () => setIsOffline(true);
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -538,12 +612,26 @@ export function WeatherDashboardClient({
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('keydown', handleCmdK);
     };
-  }, [loadWeatherData, applyLanguage, detectVisitorIpLocale, initialCityProp]);
+  }, [loadWeatherData, applyLanguage, detectVisitorIpLocale]);
+
+  // Sync city cleanly when navigating to a /city/[slug] route inside the persistent shell
+  useEffect(() => {
+    const nextRouteCity = initialCityProp?.trim();
+    if (!nextRouteCity) {
+      lastHandledRouteCityRef.current = undefined;
+      return;
+    }
+    if (lastHandledRouteCityRef.current?.toLowerCase() === nextRouteCity.toLowerCase()) return;
+    lastHandledRouteCityRef.current = nextRouteCity;
+    if (currentWeather?.name?.toLowerCase() === nextRouteCity.toLowerCase()) return;
+    void loadWeatherData({ city: nextRouteCity }, unitRef.current, { silentToast: true });
+  }, [initialCityProp, currentWeather?.name, loadWeatherData]);
 
   // Fetch Extended Telemetry (15m Nowcast, Multi-Model Ensemble, Actual UV & Health/Pollen/WBGT) asynchronously
   useEffect(() => {
     if (!currentWeather) return;
     const controller = new AbortController();
+    setIsExtendedLoading(true);
     const { lat, lon } = currentWeather.coord;
     const tempC =
       unit === 'imperial'
@@ -567,12 +655,18 @@ export function WeatherDashboardClient({
         currentWeather.main.pressure,
         controller.signal
       ),
-    ]).then(([nc, ens, health]) => {
-      if (controller.signal.aborted) return;
-      setNowcast(nc);
-      setEnsemble(ens);
-      setHealthTelemetry(health);
-    });
+      fetchDaily7DayForecast(lat, lon, unit, controller.signal),
+    ])
+      .then(([nc, ens, health, d7]) => {
+        if (controller.signal.aborted) return;
+        setNowcast(nc);
+        setEnsemble(ens);
+        setHealthTelemetry(health);
+        setDaily7Day(d7);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsExtendedLoading(false);
+      });
 
     return () => controller.abort();
   }, [
@@ -586,11 +680,35 @@ export function WeatherDashboardClient({
     unit,
   ]);
 
+  // Silent 10-minute background auto-refresh when tab is visible & online
+  useEffect(() => {
+    if (!currentWeather || isOffline) return;
+    const { lat, lon } = currentWeather.coord;
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void loadWeatherData({ lat, lon }, unitRef.current, {
+          silentToast: true,
+          backgroundRefresh: true,
+        });
+      }
+    }, 10 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [currentWeather?.coord.lat, currentWeather?.coord.lon, isOffline, loadWeatherData]);
+
   const handleToggleBatterySaver = () => {
     setBatterySaver((prev) => {
       const next = !prev;
       localStorage.setItem(STORAGE_KEYS.BATTERY_SAVER, next ? 'true' : 'false');
       document.documentElement.setAttribute('data-reduced-motion', next ? 'true' : 'false');
+      return next;
+    });
+  };
+
+  const handleToggleAppearance = () => {
+    setAppearance((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      localStorage.setItem(STORAGE_KEYS.APPEARANCE, next);
+      document.documentElement.setAttribute('data-appearance', next);
       return next;
     });
   };
@@ -824,11 +942,17 @@ export function WeatherDashboardClient({
           onSelectRecent={(item) => void loadWeatherData({ lat: item.lat, lon: item.lon })}
           onRemoveRecent={handleRemoveRecent}
           onClearRecent={handleClearRecent}
-          onOpenComparison={() => setIsComparisonOpen(true)}
+          onOpenComparison={() => {
+            setCompareTargetCity(null);
+            setIsComparisonOpen(true);
+          }}
           onOpenShare={() => setIsShareOpen(true)}
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+          appearance={appearance}
+          onToggleAppearance={handleToggleAppearance}
           batterySaver={batterySaver}
           onToggleBatterySaver={handleToggleBatterySaver}
+          lastUpdatedAt={lastUpdatedAt}
           canInstallPwa={Boolean(deferredInstallPrompt)}
           onInstallPwa={() => void handleInstallPwa()}
           onShowToast={addToast}
@@ -897,6 +1021,8 @@ export function WeatherDashboardClient({
         <LiveWatchlistDrawer
           favorites={favorites}
           currentCity={currentWeather?.name || ''}
+          currentTemp={currentWeather?.main.temp}
+          isCurrentPinned={isCurrentFavorite}
           unit={unit}
           lang={lang}
           onSelectCity={(city, lat, lon) => {
@@ -906,11 +1032,16 @@ export function WeatherDashboardClient({
               void loadWeatherData({ city });
             }
           }}
+          onCompareCity={(cityName) => {
+            setCompareTargetCity(cityName);
+            setIsComparisonOpen(true);
+          }}
+          onPinCurrent={handleToggleFavorite}
           onRemoveFavorite={handleRemoveFavorite}
         />
 
-        {/* Extreme Weather Alert Banner (Shown on Main Overview Page) */}
-        {currentWeather && activeSection === 'overview' && (
+        {/* Extreme Weather Alert Banner (Visible across all sections when hazards exist) */}
+        {currentWeather && (
           <ExtremeWeatherAlert
             current={currentWeather}
             pollution={airPollution}
@@ -977,7 +1108,7 @@ export function WeatherDashboardClient({
           {currentWeather && (
             <>
               {/* ===============================================================
-                  PAGE 1: OVERVIEW DASHBOARD (/)
+                  PAGE 1: OVERVIEW DASHBOARD (/) — BALANCED ZERO-GAP GRID
                  =============================================================== */}
               {activeSection === 'overview' && (
                 <>
@@ -1008,17 +1139,7 @@ export function WeatherDashboardClient({
                           timezoneOffset={currentWeather.timezone}
                           unit={unit}
                           lang={lang}
-                        />
-                        <MultiModelEnsembleCard
-                          ensemble={ensemble}
-                          unit={unit}
-                          lang={lang}
-                        />
-                        <AstronomyCard
-                          sunrise={currentWeather.sys.sunrise}
-                          sunset={currentWeather.sys.sunset}
-                          timezone={currentWeather.timezone}
-                          lang={lang}
+                          onSelectHour={(idx) => setSelectedHourlyIndex(idx)}
                         />
                       </>
                     )}
@@ -1030,6 +1151,7 @@ export function WeatherDashboardClient({
                       pollution={airPollution}
                       forecast={forecast}
                       actualUvIndex={healthTelemetry?.uvIndex ?? null}
+                      barometricDelta6h={healthTelemetry?.barometric.delta6hHpa ?? null}
                       unit={unit}
                       lang={lang}
                     />
@@ -1037,26 +1159,88 @@ export function WeatherDashboardClient({
                       telemetry={healthTelemetry}
                       unit={unit}
                       lang={lang}
+                      isLoading={isExtendedLoading}
                     />
-                    <LifestyleIndexes
-                      current={currentWeather}
-                      pollution={airPollution}
-                      forecast={forecast}
+                    <MultiModelEnsembleCard
+                      ensemble={ensemble}
                       unit={unit}
                       lang={lang}
-                    />
-                    <WeatherAdvisor
-                      current={currentWeather}
-                      pollution={airPollution}
-                      forecast={forecast}
-                      unit={unit}
-                      lang={lang}
+                      isLoading={isExtendedLoading}
                     />
                   </section>
+
+                  {/* Full-Width Balanced Row: Astronomy + Unified Activity & Gear Hub (Natural Equal Height) */}
+                  <div className="overview-balanced-row">
+                    <AstronomyCard
+                      sunrise={currentWeather.sys.sunrise}
+                      sunset={currentWeather.sys.sunset}
+                      timezone={currentWeather.timezone}
+                      lang={lang}
+                    />
+                    <div className="overview-advisory-hub">
+                      <div
+                        className="overview-advisory-switcher"
+                        role="tablist"
+                        aria-label={
+                          lang === 'id' || lang === 'ms'
+                            ? 'Mode Panduan Aktivitas'
+                            : 'Activity Guidance Mode'
+                        }
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={overviewAdvisoryTab === 'indexes'}
+                          className={`overview-adv-tab ${overviewAdvisoryTab === 'indexes' ? 'active' : ''}`}
+                          onClick={() => setOverviewAdvisoryTab('indexes')}
+                        >
+                          <Activity size={14} aria-hidden="true" />
+                          <span>
+                            {lang === 'id' || lang === 'ms'
+                              ? 'Indeks Aktivitas'
+                              : 'Activity Indexes'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={overviewAdvisoryTab === 'advisor'}
+                          className={`overview-adv-tab ${overviewAdvisoryTab === 'advisor' ? 'active' : ''}`}
+                          onClick={() => setOverviewAdvisoryTab('advisor')}
+                        >
+                          <ShieldCheck size={14} aria-hidden="true" />
+                          <span>
+                            {lang === 'id' || lang === 'ms'
+                              ? 'Checklist & Panduan'
+                              : 'Gear & Advisory'}
+                          </span>
+                        </button>
+                      </div>
+
+                      {overviewAdvisoryTab === 'indexes' ? (
+                        <LifestyleIndexes
+                          current={currentWeather}
+                          pollution={airPollution}
+                          forecast={forecast}
+                          unit={unit}
+                          lang={lang}
+                        />
+                      ) : (
+                        <WeatherAdvisor
+                          current={currentWeather}
+                          pollution={airPollution}
+                          forecast={forecast}
+                          unit={unit}
+                          lang={lang}
+                        />
+                      )}
+                    </div>
+                  </div>
 
                   {forecast && (
                     <FiveDayForecast
                       items={forecast.list}
+                      daily7Day={daily7Day}
                       timezoneOffset={currentWeather.timezone}
                       currentTemp={currentWeather.main.temp}
                       unit={unit}
@@ -1081,14 +1265,21 @@ export function WeatherDashboardClient({
                     onLocationSelect={(lat, lon) => void loadWeatherData({ lat, lon })}
                   />
 
-                  <MultiModelEnsembleCard ensemble={ensemble} unit={unit} lang={lang} />
-
-                  <EarthquakeMonitorCard
-                    cityLat={currentWeather.coord.lat}
-                    cityLon={currentWeather.coord.lon}
-                    cityName={currentWeather.name}
-                    lang={lang}
-                  />
+                  <div className="station-two-col-grid">
+                    <MultiModelEnsembleCard
+                      ensemble={ensemble}
+                      unit={unit}
+                      lang={lang}
+                      isLoading={isExtendedLoading}
+                    />
+                    <EarthquakeMonitorCard
+                      cityLat={currentWeather.coord.lat}
+                      cityLon={currentWeather.coord.lon}
+                      cityName={currentWeather.name}
+                      lang={lang}
+                      maxItems={8}
+                    />
+                  </div>
 
                   {forecast && (
                     <AtmosphericInsightsCard
@@ -1121,34 +1312,37 @@ export function WeatherDashboardClient({
                     onShowToast={addToast}
                   />
 
-                  <EarthquakeMonitorCard
-                    cityLat={currentWeather.coord.lat}
-                    cityLon={currentWeather.coord.lon}
-                    cityName={currentWeather.name}
-                    lang={lang}
-                  />
-
-                  <DataExportBar
-                    current={currentWeather}
-                    hourlyItems={
-                      hourlyItems.length > 0 ? hourlyItems : forecast ? forecast.list : []
-                    }
-                    forecast={forecast}
-                    airPollution={airPollution}
-                    nowcast={nowcast}
-                    ensemble={ensemble}
-                    healthTelemetry={healthTelemetry}
-                    unit={unit}
-                    lang={lang}
-                    onShowToast={addToast}
-                  />
-
-                  <AstronomyCard
-                    sunrise={currentWeather.sys.sunrise}
-                    sunset={currentWeather.sys.sunset}
-                    timezone={currentWeather.timezone}
-                    lang={lang}
-                  />
+                  <div className="station-two-col-grid">
+                    <div className="station-col-stack">
+                      <EarthquakeMonitorCard
+                        cityLat={currentWeather.coord.lat}
+                        cityLon={currentWeather.coord.lon}
+                        cityName={currentWeather.name}
+                        lang={lang}
+                        maxItems={8}
+                      />
+                      <DataExportBar
+                        current={currentWeather}
+                        hourlyItems={
+                          hourlyItems.length > 0 ? hourlyItems : forecast ? forecast.list : []
+                        }
+                        forecast={forecast}
+                        airPollution={airPollution}
+                        nowcast={nowcast}
+                        ensemble={ensemble}
+                        healthTelemetry={healthTelemetry}
+                        unit={unit}
+                        lang={lang}
+                        onShowToast={addToast}
+                      />
+                    </div>
+                    <AstronomyCard
+                      sunrise={currentWeather.sys.sunrise}
+                      sunset={currentWeather.sys.sunset}
+                      timezone={currentWeather.timezone}
+                      lang={lang}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -1177,12 +1371,15 @@ export function WeatherDashboardClient({
                     onShowToast={addToast}
                   />
 
-                  <div className="station-two-col-grid">
-                    <HealthAllergyCard
-                      telemetry={healthTelemetry}
-                      unit={unit}
-                      lang={lang}
-                    />
+                  <HealthAllergyCard
+                    telemetry={healthTelemetry}
+                    unit={unit}
+                    lang={lang}
+                    layout="strip"
+                    isLoading={isExtendedLoading}
+                  />
+
+                  <div className="station-full-row">
                     <LifestyleIndexes
                       current={currentWeather}
                       pollution={airPollution}
@@ -1228,24 +1425,28 @@ export function WeatherDashboardClient({
         </main>
 
         {/* Command Palette (Ctrl/Cmd + K) */}
-        <CommandPalette
-          isOpen={isCommandPaletteOpen}
-          onClose={() => setIsCommandPaletteOpen(false)}
-          lang={lang}
-          unit={unit}
-          batterySaver={batterySaver}
-          canInstallPwa={Boolean(deferredInstallPrompt)}
-          currentCity={currentWeather?.name || ''}
-          favorites={favorites}
-          onSelectCity={(city) => void loadWeatherData({ city })}
-          onSelectCoords={(lat, lon) => void loadWeatherData({ lat, lon })}
-          onToggleUnit={() => handleUnitChange(unit === 'metric' ? 'imperial' : 'metric')}
-          onLangChange={handleLangChange}
-          onOpenCompare={() => setIsComparisonOpen(true)}
-          onOpenShare={() => setIsShareOpen(true)}
-          onToggleBatterySaver={handleToggleBatterySaver}
-          onInstallPwa={() => void handleInstallPwa()}
-        />
+        {isCommandPaletteOpen && (
+          <CommandPalette
+            isOpen={isCommandPaletteOpen}
+            onClose={() => setIsCommandPaletteOpen(false)}
+            lang={lang}
+            unit={unit}
+            appearance={appearance}
+            onToggleAppearance={handleToggleAppearance}
+            batterySaver={batterySaver}
+            canInstallPwa={Boolean(deferredInstallPrompt)}
+            currentCity={currentWeather?.name || ''}
+            favorites={favorites}
+            onSelectCity={(city) => void loadWeatherData({ city })}
+            onSelectCoords={(lat, lon) => void loadWeatherData({ lat, lon })}
+            onToggleUnit={() => handleUnitChange(unit === 'metric' ? 'imperial' : 'metric')}
+            onLangChange={handleLangChange}
+            onOpenCompare={() => setIsComparisonOpen(true)}
+            onOpenShare={() => setIsShareOpen(true)}
+            onToggleBatterySaver={handleToggleBatterySaver}
+            onInstallPwa={() => void handleInstallPwa()}
+          />
+        )}
 
         {/* Hourly Detail Modal */}
         {forecast && selectedHourlyIndex !== null && (
@@ -1265,8 +1466,12 @@ export function WeatherDashboardClient({
         {currentWeather && isComparisonOpen && (
           <CityComparisonModal
             isOpen={isComparisonOpen}
-            onClose={() => setIsComparisonOpen(false)}
+            onClose={() => {
+              setIsComparisonOpen(false);
+              setCompareTargetCity(null);
+            }}
             primaryWeather={currentWeather}
+            initialCompareCity={compareTargetCity}
             unit={unit}
             lang={lang}
             onApplyCity={(cityName) => void loadWeatherData({ city: cityName })}

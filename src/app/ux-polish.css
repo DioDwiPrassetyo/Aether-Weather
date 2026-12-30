@@ -7,6 +7,11 @@
    Level 2: Core forecast & data cards (clean neutral precision)
    Level 3: Secondary context (calm recessed surface, reduced visual noise) */
 
+html {
+  scroll-padding-top: 88px;
+  scroll-padding-bottom: 92px;
+}
+
 .hero-card {
   background: rgba(9, 15, 28, 0.8);
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -17,19 +22,64 @@
 .hourly-card,
 .weather-chart-card,
 .metric-card,
-.extended-forecast {
-  background: rgba(11, 17, 29, 0.66);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.4);
+.forecast-5day-card {
+  background: rgba(11, 17, 29, 0.68);
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.42);
 }
 
 .surface-level-3,
 .astronomy-card,
 .lifestyle-hub-card,
-.weather-advisor {
-  background: rgba(8, 13, 24, 0.5);
-  border-color: rgba(255, 255, 255, 0.055);
+.weather-advisor-card {
+  background: rgba(8, 13, 24, 0.52);
+  border-color: rgba(255, 255, 255, 0.06);
   box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.3);
+}
+
+/* Unified Overview Right-Column Activity & Advisory Switcher */
+.overview-advisory-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.overview-advisory-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  border-radius: 13px;
+  background: rgba(10, 16, 29, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.overview-adv-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.overview-adv-tab:hover {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.overview-adv-tab.active {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.38);
+  color: #f8fafc;
 }
 
 /* 2. HEADER COMMAND PALETTE TRIGGER & SEARCH DISCOVERY DROPDOWN */
@@ -126,7 +176,7 @@
 .discovery-cc {
   font-family: var(--font-mono);
   font-size: 0.62rem;
-  color: #64748b;
+  color: #94a3b8;
 }
 
 /* 3. UNIFIED CONTROL CENTER POPOVER */
@@ -302,6 +352,201 @@
   color: #34d399;
 }
 
+/* Inline Ambient Soundscape Panel (eliminates nested popover collision inside Control Center) */
+.ambient-inline-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ambient-inline-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ambient-inline-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ambient-inline-toggle.playing {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #f8fafc;
+}
+
+.ambient-inline-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #94a3b8;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ambient-inline-expand-btn:hover,
+.ambient-inline-expand-btn.open {
+  color: #f8fafc;
+  border-color: rgba(56, 189, 248, 0.4);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.ambient-inline-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ambient-inline-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.ambient-inline-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: #cbd5e1;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.ambient-inline-preset-btn:hover {
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.ambient-inline-preset-btn.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #f8fafc;
+}
+
+/* Alert Settings Drawer Stacking Fix (Above Control Center 2600) */
+.alert-notification-settings {
+  z-index: 2800 !important;
+}
+
+.alert-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.alert-settings-header h3 {
+  margin: 0 !important;
+}
+
+.alert-settings-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.alert-settings-close-btn:hover {
+  color: #f8fafc;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+/* Collapsible Weather Lab Simulation Bar inside HeroCard */
+.hero-sim-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.hero-sim-toggle-btn:hover,
+.hero-sim-toggle-btn.active {
+  color: #f8fafc;
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.hero-sim-drawer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* Semantic Interactive Row Button Reset */
+.recent-item-main-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.pill-left-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
 /* 4. MOBILE NATIVE NAVIGATION (HIDE DUPLICATE TOP NAV & FLOATING PILL ON <= 768px) */
 
 @media (max-width: 768px) {
@@ -327,6 +572,46 @@
 
   .app-footer {
     padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* WCAG / Ergonomic Mobile Tap Targets (>= 40px) */
+  .search-input-wrapper {
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+
+  .gps-btn,
+  .voice-search-btn,
+  .clear-search-btn {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+  }
+
+  .control-btn,
+  .compare-nav-btn,
+  .nav-card-export-btn {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+  }
+
+  .lang-toggle-btn {
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 10px !important;
+  }
+
+  .unit-toggle {
+    height: 40px !important;
+  }
+
+  .unit-btn {
+    height: 34px !important;
+    min-height: 34px !important;
+    min-width: 34px !important;
   }
 }
 
@@ -565,4 +850,504 @@ html[data-reduced-motion="true"] .hero-specular-sheen {
 
 html[data-reduced-motion="true"] .svg-stroke-draw {
   stroke-dashoffset: 0 !important;
+}
+
+/* ==========================================================================
+   9. SWISS DAYLIGHT LIGHT APPEARANCE MODE (html[data-appearance="light"])
+   WCAG AA >= 4.5:1 Contrast Across All Surfaces & Telemetry Instruments
+   ========================================================================== */
+
+html[data-appearance="light"] {
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(15, 23, 42, 0.12);
+  --accent-primary: #0284c7;
+  --accent-secondary: #0369a1;
+  color-scheme: light;
+}
+
+html[data-appearance="light"] body {
+  background: linear-gradient(160deg, #eef4fb 0%, #e2edf8 48%, #f1f5f9 100%) !important;
+  color: #0f172a !important;
+}
+
+html[data-appearance="light"] #weather-canvas {
+  opacity: 0.22;
+  filter: invert(0.85) hue-rotate(180deg) saturate(0.75);
+}
+
+html[data-appearance="light"] .ambient-glow {
+  opacity: 0.28;
+}
+
+html[data-appearance="light"] .glass-card,
+html[data-appearance="light"] .app-header,
+html[data-appearance="light"] .station-page-nav,
+html[data-appearance="light"] .station-subpage-banner {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.12) !important;
+  color: #0f172a;
+}
+
+html[data-appearance="light"] .hero-card {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96), rgba(241, 245, 249, 0.94)) !important;
+  border-color: rgba(2, 132, 199, 0.22) !important;
+  box-shadow: 0 18px 40px -14px rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-appearance="light"] .surface-level-3,
+html[data-appearance="light"] .astronomy-card,
+html[data-appearance="light"] .lifestyle-hub-card,
+html[data-appearance="light"] .weather-advisor-card {
+  background: rgba(248, 250, 252, 0.84) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+html[data-appearance="light"] h1,
+html[data-appearance="light"] h2,
+html[data-appearance="light"] h3,
+html[data-appearance="light"] h4,
+html[data-appearance="light"] strong,
+html[data-appearance="light"] .temp-value,
+html[data-appearance="light"] .metric-main-value,
+html[data-appearance="light"] .stat-val,
+html[data-appearance="light"] .row-day-name,
+html[data-appearance="light"] .station-nav-city-name,
+html[data-appearance="light"] .station-nav-city-temp,
+html[data-appearance="light"] .subpage-heading,
+html[data-appearance="light"] .modal-title,
+html[data-appearance="light"] .footer-brand-name {
+  color: #0f172a !important;
+}
+
+html[data-appearance="light"] .brand-subtitle,
+html[data-appearance="light"] .badge-sub,
+html[data-appearance="light"] .metric-title,
+html[data-appearance="light"] .metric-subtext,
+html[data-appearance="light"] .metric-note,
+html[data-appearance="light"] .stat-label,
+html[data-appearance="light"] .row-date,
+html[data-appearance="light"] .row-desc-text,
+html[data-appearance="light"] .modal-subtitle,
+html[data-appearance="light"] .subpage-eyebrow,
+html[data-appearance="light"] .local-date-text,
+html[data-appearance="light"] .footer-sources-line,
+html[data-appearance="light"] .footer-copyright-text {
+  color: #475569 !important;
+}
+
+html[data-appearance="light"] .search-input-wrapper,
+html[data-appearance="light"] .hero-stat-card,
+html[data-appearance="light"] .hourly-capsule,
+html[data-appearance="light"] .chart-stat-chip,
+html[data-appearance="light"] .overview-advisory-switcher,
+html[data-appearance="light"] .unit-toggle,
+html[data-appearance="light"] .control-btn,
+html[data-appearance="light"] .subpage-action-btn,
+html[data-appearance="light"] .footer-scroll-top-btn,
+html[data-appearance="light"] .cc-row,
+html[data-appearance="light"] .cc-action-row,
+html[data-appearance="light"] .ambient-inline-box {
+  background: rgba(15, 23, 42, 0.045) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #0f172a !important;
+}
+
+html[data-appearance="light"] #city-input,
+html[data-appearance="light"] .studio-caption-input,
+html[data-appearance="light"] .overview-adv-tab,
+html[data-appearance="light"] .station-nav-link,
+html[data-appearance="light"] .unit-btn,
+html[data-appearance="light"] .cc-action-title,
+html[data-appearance="light"] .cc-row-label,
+html[data-appearance="light"] .ambient-inline-toggle,
+html[data-appearance="light"] .ambient-inline-preset-btn {
+  color: #1e293b !important;
+}
+
+html[data-appearance="light"] .station-nav-link.active,
+html[data-appearance="light"] .overview-adv-tab.active,
+html[data-appearance="light"] .unit-btn.active {
+  background: rgba(2, 132, 199, 0.14) !important;
+  border-color: rgba(2, 132, 199, 0.36) !important;
+  color: #0369a1 !important;
+}
+
+html[data-appearance="light"] .control-center-popover,
+html[data-appearance="light"] .lang-popover-menu,
+html[data-appearance="light"] .autocomplete-list,
+html[data-appearance="light"] .alert-notification-settings,
+html[data-appearance="light"] .modal-container {
+  background: rgba(255, 255, 255, 0.98) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #0f172a !important;
+  box-shadow: 0 22px 50px rgba(15, 23, 42, 0.18) !important;
+}
+
+html[data-appearance="light"] .cc-action-sub,
+html[data-appearance="light"] .cc-header,
+html[data-appearance="light"] .discovery-cc {
+  color: #475569 !important;
+}
+
+html[data-appearance="light"] .app-footer {
+  border-top-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-appearance="light"] a:focus-visible,
+html[data-appearance="light"] button:focus-visible,
+html[data-appearance="light"] input:focus-visible,
+html[data-appearance="light"] select:focus-visible,
+html[data-appearance="light"] [tabindex]:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
+}
+
+/* Extended Light Appearance Coverage for Subpages (Radar, Operational, Travel, Explore) */
+html[data-appearance="light"] .tm-panel,
+html[data-appearance="light"] .geo-clues-card,
+html[data-appearance="light"] .geo-board-card,
+html[data-appearance="light"] .adv-telemetry-item,
+html[data-appearance="light"] .marine-hydrograph-card,
+html[data-appearance="light"] .travel-stat-box,
+html[data-appearance="light"] .travel-check-card,
+html[data-appearance="light"] .forecast-day-drawer,
+html[data-appearance="light"] .day-slot-card,
+html[data-appearance="light"] .day-summary-pill,
+html[data-appearance="light"] .lifestyle-card-item,
+html[data-appearance="light"] .advisor-item,
+html[data-appearance="light"] .advisor-gear-chip {
+  background: rgba(15, 23, 42, 0.035) !important;
+  border-color: rgba(15, 23, 42, 0.11) !important;
+  color: #0f172a !important;
+}
+
+html[data-appearance="light"] .tm-panel-sub,
+html[data-appearance="light"] .adv-tel-desc,
+html[data-appearance="light"] .marine-hydro-sub,
+html[data-appearance="light"] .travel-stat-label,
+html[data-appearance="light"] .advisor-desc,
+html[data-appearance="light"] .slot-feels,
+html[data-appearance="light"] .slot-wind {
+  color: #475569 !important;
+}
+
+html[data-appearance="light"] .map-layer-btn,
+html[data-appearance="light"] .adv-suite-tab,
+html[data-appearance="light"] .chart-mode-btn,
+html[data-appearance="light"] .hourly-mode-btn,
+html[data-appearance="light"] .advisor-tab-btn,
+html[data-appearance="light"] .travel-pill-btn,
+html[data-appearance="light"] .drone-profile-btn,
+html[data-appearance="light"] .marine-spot-chip {
+  background: rgba(15, 23, 42, 0.045) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #1e293b !important;
+}
+
+html[data-appearance="light"] .map-layer-btn.active,
+html[data-appearance="light"] .adv-suite-tab.active,
+html[data-appearance="light"] .chart-mode-btn.active,
+html[data-appearance="light"] .hourly-mode-btn.active,
+html[data-appearance="light"] .advisor-tab-btn.active,
+html[data-appearance="light"] .travel-pill-btn.active,
+html[data-appearance="light"] .drone-profile-btn.active,
+html[data-appearance="light"] .marine-spot-chip.active {
+  background: rgba(2, 132, 199, 0.14) !important;
+  border-color: rgba(2, 132, 199, 0.42) !important;
+  color: #0369a1 !important;
+}
+
+/* ==========================================================================
+   10. SWISS METEOROLOGICAL INSTRUMENT PRECISION POLISH
+   ========================================================================== */
+
+.hero-card {
+  position: relative;
+}
+
+.hero-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(125, 211, 252, 0.35) 30%,
+    rgba(255, 255, 255, 0.3) 50%,
+    rgba(125, 211, 252, 0.35) 70%,
+    transparent
+  );
+  pointer-events: none;
+  z-index: 3;
+}
+
+.temp-value,
+.metric-main-value,
+.stat-val,
+.live-clock-digits,
+.temp-min-label,
+.temp-max-label,
+.slot-temp,
+.hourly-temp {
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-row-interactive {
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.forecast-row-interactive:hover {
+  background: rgba(56, 189, 248, 0.06);
+}
+
+html[data-appearance="light"] .forecast-row-interactive:hover {
+  background: rgba(2, 132, 199, 0.06);
+}
+
+/* ==========================================================================
+   11. ZERO-DEAD-SPACE BALANCED GRID & FLUSH COLUMN ALIGNMENT
+   ========================================================================== */
+
+.app-layout {
+  padding-top: 18px;
+  padding-bottom: 18px;
+  gap: 16px;
+}
+
+main.dashboard,
+main.station-single-page {
+  flex: 1;
+}
+
+.app-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  padding-bottom: 6px;
+}
+
+.dashboard {
+  gap: 18px;
+  align-items: start;
+}
+
+.column-left,
+.column-right {
+  gap: 18px;
+  height: auto;
+}
+
+/* Keep 4 WeatherChart mode pills on a single clean row */
+.chart-mode-pill-group {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  gap: 4px;
+}
+
+.chart-mode-btn {
+  justify-content: center;
+  padding: 6px 6px !important;
+  font-size: 0.72rem !important;
+  white-space: nowrap;
+}
+
+.highlights-grid {
+  align-items: stretch;
+}
+
+.highlights-grid > .metric-card {
+  height: 100%;
+}
+
+/* Full-width balanced 2-column row (natural height, never artificially stretching small cards) */
+.overview-balanced-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Override legacy globals.css `.astronomy-card { grid-column: span 2 }` so it stays in 1 column */
+.overview-balanced-row > .astronomy-card,
+.station-two-col-grid > .astronomy-card,
+.station-col-stack > .astronomy-card {
+  grid-column: auto !important;
+  width: 100%;
+}
+
+/* Compact AstronomyCard rhythm inside 2-column paired rows (~680px) to match sibling card height naturally */
+.overview-balanced-row > .astronomy-card,
+.station-two-col-grid > .astronomy-card {
+  padding: 16px 18px;
+  gap: 10px;
+}
+
+.overview-balanced-row .astronomy-content,
+.station-two-col-grid .astronomy-content {
+  gap: 10px;
+}
+
+.overview-balanced-row .moon-hero-panel,
+.station-two-col-grid .moon-hero-panel {
+  padding: 10px 12px;
+  gap: 14px;
+}
+
+.overview-balanced-row .moon-visual-svg,
+.station-two-col-grid .moon-visual-svg {
+  width: 90px;
+  height: 90px;
+}
+
+.overview-balanced-row .moon-info-col,
+.station-two-col-grid .moon-info-col {
+  gap: 6px;
+}
+
+.overview-balanced-row .moon-phase-name,
+.station-two-col-grid .moon-phase-name {
+  font-size: 1.06rem;
+}
+
+.overview-balanced-row .moon-stat-cell,
+.station-two-col-grid .moon-stat-cell {
+  padding: 4px 8px;
+}
+
+.overview-balanced-row .lunar-cycle-bar,
+.station-two-col-grid .lunar-cycle-bar {
+  padding: 8px 10px;
+  gap: 5px;
+}
+
+.overview-balanced-row .lunar-phase-pill,
+.station-two-col-grid .lunar-phase-pill {
+  padding: 4px 2px;
+  gap: 3px;
+}
+
+.overview-balanced-row .astronomy-milestones-row,
+.station-two-col-grid .astronomy-milestones-row {
+  gap: 6px;
+}
+
+.overview-balanced-row .milestone-item,
+.station-two-col-grid .milestone-item {
+  padding: 6px 10px;
+  gap: 2px;
+}
+
+.overview-balanced-row .stargazing-item,
+.station-two-col-grid .stargazing-item {
+  padding: 6px 10px;
+}
+
+.overview-balanced-row .golden-hour-section,
+.station-two-col-grid .golden-hour-section {
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+.overview-balanced-row .photo-slot-card,
+.station-two-col-grid .photo-slot-card {
+  padding: 7px 10px;
+  gap: 5px;
+}
+
+.overview-balanced-row .astronomy-tip,
+.station-two-col-grid .astronomy-tip {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+/* Tighten HeroCard vertical rhythm slightly so .column-left matches .column-right within ~20px */
+.column-left .hero-card {
+  padding: 20px 22px;
+  gap: 12px;
+}
+
+.overview-balanced-row .lifestyle-item,
+.station-full-row .lifestyle-item {
+  border-left-width: 1px !important;
+  border-left-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-appearance="light"] .overview-balanced-row .lifestyle-item,
+html[data-appearance="light"] .station-full-row .lifestyle-item {
+  border-left-color: rgba(15, 23, 42, 0.11) !important;
+}
+
+.overview-full-row,
+.station-full-row {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+
+.station-col-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* Keep LifestyleIndexes 2x3 inside balanced 2-col row, 3x2 when full width */
+.overview-full-row .lifestyle-grid,
+.station-full-row .lifestyle-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.overview-balanced-row .lifestyle-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.overview-balanced-row .advisor-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: stretch;
+}
+
+/* Subpages: paired columns aligned cleanly at natural card heights */
+.station-two-col-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start !important;
+}
+
+.station-page-stack {
+  gap: 18px;
+}
+
+@media (max-width: 1024px) {
+  .overview-balanced-row,
+  .station-two-col-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .overview-full-row .lifestyle-grid,
+  .station-full-row .lifestyle-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .overview-full-row .lifestyle-grid,
+  .station-full-row .lifestyle-grid,
+  .overview-balanced-row .lifestyle-grid,
+  .overview-balanced-row .advisor-grid,
+  .overview-balanced-row {
+    grid-template-columns: 1fr;
+  }
 }

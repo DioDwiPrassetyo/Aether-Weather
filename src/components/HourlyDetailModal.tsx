@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   X,
   ChevronLeft,
@@ -18,6 +18,7 @@ import { ForecastItem, UnitType } from '@/types/weather';
 import { Language, getTranslation } from '@/utils/i18n';
 import { getCardinalDirection } from '@/utils/weatherUtils';
 import { WeatherHeroArt } from './WeatherIcons';
+import { useModalA11y } from '@/hooks/useModalA11y';
 
 interface HourlyDetailModalProps {
   isOpen: boolean;
@@ -41,19 +42,21 @@ export const HourlyDetailModal: React.FC<HourlyDetailModalProps> = ({
   lang = 'id',
 }) => {
   const t = getTranslation(lang);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  // Close on Escape key
+  useModalA11y({ isOpen, onClose, containerRef: dialogRef });
+
+  // Left/Right hour scrubbing keys
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowLeft' && currentIndex > 0) onSelectIndex(currentIndex - 1);
       if (e.key === 'ArrowRight' && currentIndex < items.length - 1)
         onSelectIndex(currentIndex + 1);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, currentIndex, items.length, onClose, onSelectIndex]);
+  }, [isOpen, currentIndex, items.length, onSelectIndex]);
 
   if (!isOpen || !items[currentIndex]) return null;
 
@@ -85,6 +88,7 @@ export const HourlyDetailModal: React.FC<HourlyDetailModalProps> = ({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
+        ref={dialogRef}
         className="glass-card modal-container hourly-detail-modal"
         onClick={(e) => e.stopPropagation()}
         role="dialog"

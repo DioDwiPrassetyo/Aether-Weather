@@ -23,9 +23,10 @@ import {
   Map as MapIcon,
   Sliders,
   Compass,
+  Activity,
 } from 'lucide-react';
-import { MAP_API_KEY } from '@/utils/weatherUtils';
 import { Language, getTranslation } from '@/utils/i18n';
+import type { EarthquakeEvent } from '@/app/api/earthquakes/route';
 import 'leaflet/dist/leaflet.css';
 
 interface WeatherMapProps {
@@ -74,11 +75,14 @@ export const WeatherMap: React.FC<WeatherMapProps> = ({
   const mapRef = useRef<any>(null);
   const baseLayerRef = useRef<any>(null);
   const weatherLayerRef = useRef<any>(null);
+  const seismicLayerRef = useRef<any>(null);
   const markerRef = useRef<any>(null);
   const leafletModuleRef = useRef<any>(null);
 
   const [activeWeatherLayer, setActiveWeatherLayer] = useState<WeatherLayerType>('rainviewer');
   const [baseMapStyle, setBaseMapStyle] = useState<BaseMapStyle>('dark');
+  const [showSeismicOverlay, setShowSeismicOverlay] = useState<boolean>(true);
+  const [seismicEvents, setSeismicEvents] = useState<EarthquakeEvent[]>([]);
   const [rainViewerTileUrl, setRainViewerTileUrl] = useState<string>('');
   const [radarTimestamp, setRadarTimestamp] = useState<string>('');
   const [isLoadingRadar, setIsLoadingRadar] = useState<boolean>(false);
@@ -156,6 +160,22 @@ export const WeatherMap: React.FC<WeatherMapProps> = ({
 
   useEffect(() => {
     fetchRainViewerRadar();
+  }, []);
+
+  // Fetch live BMKG + USGS seismic epicenters for map overlay
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/earthquakes')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.events)) {
+          setSeismicEvents(data.events.slice(0, 20));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Radar Animation Playback
@@ -390,12 +410,12 @@ export const WeatherMap: React.FC<WeatherMapProps> = ({
     let url = '';
     if (activeWeatherLayer === 'rainviewer' && rainViewerTileUrl) {
       url = rainViewerTileUrl;
-    } else if (activeWeatherLayer === 'clouds' && MAP_API_KEY) {
-      url = `https://tile.openweathermap.org/map/clouds_new/{z}/{x}/{y}.png?appid=${MAP_API_KEY}`;
-    } else if (activeWeatherLayer === 'temp' && MAP_API_KEY) {
-      url = `https://tile.openweathermap.org/map/temp_new/{z}/{x}/{y}.png?appid=${MAP_API_KEY}`;
-    } else if (activeWeatherLayer === 'wind' && MAP_API_KEY) {
-      url = `https://tile.openweathermap.org/map/wind_new/{z}/{x}/{y}.png?appid=${MAP_API_KEY}`;
+    } else if (activeWeatherLayer === 'clouds') {
+      url = '/api/weather-tiles/clouds_new/{z}/{x}/{y}.png';
+    } else if (activeWeatherLayer === 'temp') {
+      url = '/api/weather-tiles/temp_new/{z}/{x}/{y}.png';
+    } else if (activeWeatherLayer === 'wind') {
+      url = '/api/weather-tiles/wind_new/{z}/{x}/{y}.png';
     }
 
     if (url) {
@@ -408,6 +428,54 @@ export const WeatherMap: React.FC<WeatherMapProps> = ({
       weatherLayerRef.current = overlay;
     }
   }, [activeWeatherLayer, rainViewerTileUrl, layerOpacity]);
+
+  // 5. Render Live BMKG & USGS Seismic Epicenter Circles on Leaflet Map
+  useEffect(() => {
+    const map = mapRef.current;
+    const L = leafletModuleRef.current;
+    if (!map || !(map as any)._panes || !L) return;
+
+    if (seismicLayerRef.current) {
+      map.removeLayer(seismicLayerRef.current);
+      seismicLayerRef.current = null;
+    }
+
+    if (!showSeismicOverlay || seismicEvents.length === 0) return;
+
+    const group = L.layerGroup();
+    seismicEvents.forEach((ev) => {
+      if (!Number.isFinite(ev.lat) || !Number.isFinite(ev.lon)) return;
+      const color = ev.magnitude >= 6.0 ? '#ef4444' : ev.magnitude >= 5.0 ? '#f59e0b' : '#38bdf8';
+      const radius = Math.max(6, Math.min(18, ev.magnitude * 2.4));
+      const marker = L.circleMarker([ev.lat, ev.lon], {
+        radius,
+        color,
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 0.28,
+      });
+      const safeRegion = escapeHtml(ev.region || 'Seismic Event');
+      const safeSource = escapeHtml(ev.source || 'USGS');
+      marker.bindPopup(
+        `<div style="font-family:sans-serif;font-size:12px;line-height:1.4;min-width:160px;">
+          <strong style="color:${color};font-size:13px;">M${ev.magnitude.toFixed(1)} • ${safeSource}</strong><br/>
+          <span>${safeRegion}</span><br/>
+          <span style="opacity:0.75;">Depth: ${ev.depthKm} km${ev.tsunamiWarning ? ' • TSUNAMI ADVISORY' : ''}</span>
+        </div>`
+      );
+      marker.addTo(group);
+    });
+
+    group.addTo(map);
+    seismicLayerRef.current = group;
+
+    return () => {
+      if (seismicLayerRef.current && map && (map as any)._panes) {
+        map.removeLayer(seismicLayerRef.current);
+        seismicLayerRef.current = null;
+      }
+    };
+  }, [showSeismicOverlay, seismicEvents]);
 
   const currentFrame = radarFrames[currentFrameIndex];
   const isNowcastFrame = Boolean(currentFrame?.isNowcast);
@@ -520,7 +588,6 @@ export const WeatherMap: React.FC<WeatherMapProps> = ({
               type="button"
               className={`map-layer-btn ${activeWeatherLayer === 'clouds' ? 'active' : ''}`}
               onClick={() => setActiveWeatherLayer('clouds')}
-              disabled={!MAP_API_KEY}
               aria-pressed={activeWeatherLayer === 'clouds'}
             >
               <Cloud size={14} />
@@ -530,7 +597,6 @@ export const WeatherMap: React.FC<WeatherMapProps> = ({
               type="button"
               className={`map-layer-btn ${activeWeatherLayer === 'temp' ? 'active' : ''}`}
               onClick={() => setActiveWeatherLayer('temp')}
-              disabled={!MAP_API_KEY}
               aria-pressed={activeWeatherLayer === 'temp'}
             >
               <Thermometer size={14} />
@@ -540,11 +606,24 @@ export const WeatherMap: React.FC<WeatherMapProps> = ({
               type="button"
               className={`map-layer-btn ${activeWeatherLayer === 'wind' ? 'active' : ''}`}
               onClick={() => setActiveWeatherLayer('wind')}
-              disabled={!MAP_API_KEY}
               aria-pressed={activeWeatherLayer === 'wind'}
             >
               <Wind size={14} />
               <span>{lang === 'id' ? 'Kecepatan Angin' : 'Wind Speed'}</span>
+            </button>
+            <button
+              type="button"
+              className={`map-layer-btn ${showSeismicOverlay ? 'active' : ''}`}
+              onClick={() => setShowSeismicOverlay((v) => !v)}
+              aria-pressed={showSeismicOverlay}
+              title={
+                lang === 'id' || lang === 'ms'
+                  ? 'Tampilkan episentrum gempa BMKG & USGS di peta'
+                  : 'Toggle live BMKG & USGS earthquake epicenters on map'
+              }
+            >
+              <Activity size={14} color={showSeismicOverlay ? '#f59e0b' : undefined} />
+              <span>{lang === 'id' || lang === 'ms' ? 'Gempa Live' : 'Seismic'}</span>
             </button>
           </div>
         </div>

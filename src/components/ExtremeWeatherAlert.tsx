@@ -12,6 +12,13 @@ import {
   Eye,
   Snowflake,
   Volume2,
+  Droplets,
+  Sun,
+  ShieldCheck,
+  Home,
+  Umbrella,
+  Car,
+  ThermometerSnowflake,
 } from 'lucide-react';
 import {
   CurrentWeatherResponse,
@@ -292,32 +299,62 @@ export const ExtremeWeatherAlert: React.FC<ExtremeWeatherAlertProps> = ({
               : 'Automatically estimated from forecast data; this is not an official authority warning.'}
           </p>
 
-          {/* Actionable Health/Safety Chips */}
+          {/* Actionable Health/Safety Chips (crisp Lucide SVG icons, zero raw emojis) */}
           <div className="alert-advice-chips">
             {topAlert.id === 'extreme-heat' && (
               <>
-                <span className="advice-chip">💧 {lang === 'id' ? 'Perbanyak Minum Air' : 'Drink Water'}</span>
-                <span className="advice-chip">🧢 {lang === 'id' ? 'Gunakan Payung / Topi' : 'Use Sun Hat'}</span>
-                <span className="advice-chip">🧴 {lang === 'id' ? 'Pakai Tabir Surya' : 'Apply Sunscreen'}</span>
+                <span className="advice-chip">
+                  <Droplets size={12} aria-hidden="true" />{' '}
+                  {lang === 'id' ? 'Perbanyak Minum Air' : 'Drink Water'}
+                </span>
+                <span className="advice-chip">
+                  <Sun size={12} aria-hidden="true" />{' '}
+                  {lang === 'id' ? 'Gunakan Payung / Topi' : 'Use Sun Protection'}
+                </span>
+                <span className="advice-chip">
+                  <ShieldCheck size={12} aria-hidden="true" />{' '}
+                  {lang === 'id' ? 'Pakai Tabir Surya' : 'Apply Sunscreen'}
+                </span>
               </>
             )}
             {topAlert.id === 'thunderstorm' && (
               <>
-                <span className="advice-chip">⚡ {lang === 'id' ? 'Jauhi Pohon Tinggi' : 'Avoid Tall Trees'}</span>
-                <span className="advice-chip">🏠 {lang === 'id' ? 'Berlindung di Dalam' : 'Stay Indoors'}</span>
+                <span className="advice-chip">
+                  <CloudLightning size={12} aria-hidden="true" />{' '}
+                  {lang === 'id' ? 'Jauhi Pohon Tinggi' : 'Avoid Tall Trees'}
+                </span>
+                <span className="advice-chip">
+                  <Home size={12} aria-hidden="true" />{' '}
+                  {lang === 'id' ? 'Berlindung di Dalam' : 'Stay Indoors'}
+                </span>
               </>
             )}
             {topAlert.id === 'heavy-rain' && (
               <>
-                <span className="advice-chip">☂️ {lang === 'id' ? 'Siapkan Jas Hujan' : 'Rain Gear Ready'}</span>
-                <span className="advice-chip">🚗 {lang === 'id' ? 'Waspadai Genangan' : 'Drive Safely'}</span>
+                <span className="advice-chip">
+                  <Umbrella size={12} aria-hidden="true" />{' '}
+                  {lang === 'id' ? 'Siapkan Jas Hujan' : 'Rain Gear Ready'}
+                </span>
+                <span className="advice-chip">
+                  <Car size={12} aria-hidden="true" />{' '}
+                  {lang === 'id' ? 'Waspadai Genangan' : 'Drive Safely'}
+                </span>
               </>
             )}
             {topAlert.id === 'blizzard-snow' && (
               <>
-                <span className="advice-chip">🧥 {lang === 'id' ? 'Gunakan Jaket Termal Berlapis' : 'Wear Thermal Layers'}</span>
-                <span className="advice-chip">❄️ {lang === 'id' ? 'Waspada Jalanan Es (Black Ice)' : 'Watch for Black Ice'}</span>
-                <span className="advice-chip">🧤 {lang === 'id' ? 'Cegah Hipotermia & Frostbite' : 'Prevent Frostbite'}</span>
+                <span className="advice-chip">
+                  <ThermometerSnowflake size={12} aria-hidden="true" />{' '}
+                  {lang === 'id' ? 'Gunakan Jaket Termal Berlapis' : 'Wear Thermal Layers'}
+                </span>
+                <span className="advice-chip">
+                  <Snowflake size={12} aria-hidden="true" />{' '}
+                  {lang === 'id' ? 'Waspada Jalanan Es (Black Ice)' : 'Watch for Black Ice'}
+                </span>
+                <span className="advice-chip">
+                  <ShieldAlert size={12} aria-hidden="true" />{' '}
+                  {lang === 'id' ? 'Cegah Hipotermia & Frostbite' : 'Prevent Frostbite'}
+                </span>
               </>
             )}
           </div>

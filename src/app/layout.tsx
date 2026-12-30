@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Instrument_Sans, Geist_Mono } from 'next/font/goog
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { PwaRegister } from '@/components/PwaRegister';
+import { StationShell } from '@/components/StationShell';
 import './globals.css';
 import './ux-polish.css';
 
@@ -94,7 +95,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(appJsonLd) }}
         />
         <PwaRegister />
-        {children}
+        <StationShell>{children}</StationShell>
         <Analytics />
         <SpeedInsights />
       </body>

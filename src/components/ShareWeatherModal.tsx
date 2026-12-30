@@ -30,6 +30,7 @@ import {
 import { CurrentWeatherResponse, AirPollutionResponse, UnitType } from '@/types/weather';
 import { Language, getTranslation } from '@/utils/i18n';
 import { WeatherHeroArt } from './WeatherIcons';
+import { useModalA11y } from '@/hooks/useModalA11y';
 import styles from './ShareWeatherModal.module.css';
 
 function getWindDirection(deg: number, isIdOrMs = true): string {
@@ -243,6 +244,7 @@ export const ShareWeatherModal: React.FC<ShareWeatherModalProps> = ({
   const t = getTranslation(lang);
   const isIdOrMs = lang === 'id' || lang === 'ms';
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const [selectedTheme, setSelectedTheme] = useState<CardThemeId>('obsidian');
   const [cardFormat, setCardFormat] = useState<CardFormatId>('landscape');
   const [showCoords, setShowCoords] = useState<boolean>(true);
@@ -253,15 +255,7 @@ export const ShareWeatherModal: React.FC<ShareWeatherModalProps> = ({
   const [isLinkCopied, setIsLinkCopied] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
 
-  // Close on Escape key
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  useModalA11y({ isOpen, onClose, containerRef: dialogRef });
 
   const theme = CARD_THEMES[selectedTheme];
   const isLight = Boolean(theme.isLight);
@@ -285,19 +279,19 @@ export const ShareWeatherModal: React.FC<ShareWeatherModalProps> = ({
     unit === 'metric' ? `${dewPointC}°C` : `${Math.round((dewPointC * 9) / 5 + 32)}°F`;
   const visibilityKm = ((weather.visibility ?? 10000) / 1000).toFixed(1);
 
-  // Thermal comfort badge
+  // Thermal comfort badge (clean text without raw UI emojis)
   const comfortLabel =
     tempC >= 32
       ? isIdOrMs
-        ? '🔥 Terik'
-        : '🔥 Hot'
+        ? 'Terik'
+        : 'Hot'
       : tempC <= 16
         ? isIdOrMs
-          ? '❄️ Sejuk/Dingin'
-          : '❄️ Cool'
+          ? 'Sejuk / Dingin'
+          : 'Cool'
         : isIdOrMs
-          ? '✨ Nyaman'
-          : '✨ Optimal';
+          ? 'Nyaman'
+          : 'Optimal';
 
   // Solar progress (0..100%)
   const solarProgressPct = React.useMemo(() => {
@@ -1655,6 +1649,7 @@ ${t.feelsLike}: ${Math.round(weather.main.feels_like)}° | Min: ${Math.round(
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
+        ref={dialogRef}
         className={`glass-card modal-container aether-card-modal ${styles.modalShell}`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"

@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { WeatherDashboardClient } from '@/components/WeatherDashboardClient';
 
 export const metadata: Metadata = {
   title: 'Konsol Aviasi Drone, Kelautan & Sirine Peringatan Dini — WeatherAether',
@@ -8,6 +7,6 @@ export const metadata: Metadata = {
 };
 
 export default function OperationalPage() {
-  return <WeatherDashboardClient section="operational" />;
+  return null;
 }
 

@@ -10,6 +10,7 @@ import {
   Droplets,
   Wind,
   Loader2,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { CurrentWeatherResponse, UnitType } from '@/types/weather';
 import { Language } from '@/utils/i18n';
@@ -60,7 +61,8 @@ export const RouteWeatherPlanner: React.FC<RouteWeatherPlannerProps> = ({
 
   useEffect(() => {
     setOrigin(current.name);
-  }, [current.name]);
+    setDest(defaultDest);
+  }, [current.name, defaultDest]);
 
   const runAnalysis = useCallback(
     async (origStr: string, destStr: string, offsetH: number) => {
@@ -143,6 +145,23 @@ export const RouteWeatherPlanner: React.FC<RouteWeatherPlannerProps> = ({
             required
           />
         </label>
+
+        <button
+          type="button"
+          className={styles.chipBtn}
+          style={{ alignSelf: 'end', height: 38, padding: '0 10px' }}
+          onClick={() => {
+            const nextOrig = dest;
+            const nextDest = origin;
+            setOrigin(nextOrig);
+            setDest(nextDest);
+            void runAnalysis(nextOrig, nextDest, departOffset);
+          }}
+          title={lang === 'id' || lang === 'ms' ? 'Tukar Asal & Tujuan' : 'Swap Origin & Destination'}
+          aria-label={lang === 'id' || lang === 'ms' ? 'Tukar Asal & Tujuan' : 'Swap Origin & Destination'}
+        >
+          <ArrowLeftRight size={14} aria-hidden="true" />
+        </button>
 
         <label className={styles.field}>
           <span className={styles.label}>{ui.routeDest}</span>
@@ -285,7 +304,9 @@ export const RouteWeatherPlanner: React.FC<RouteWeatherPlannerProps> = ({
                   </span>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                     <Wind size={10} color="#94a3b8" />
-                    {wp.windKmh} km/h
+                    {unit === 'imperial'
+                      ? `${Math.round(wp.windKmh * 0.621371)} mph`
+                      : `${wp.windKmh} ${lang === 'id' || lang === 'ms' ? 'km/j' : 'km/h'}`}
                   </span>
                 </div>
               </div>

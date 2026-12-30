@@ -20,11 +20,12 @@ import {
   Droplets,
   Wind,
   MapPin,
+  Gauge,
 } from 'lucide-react';
 import { CurrentWeatherResponse, UnitType } from '@/types/weather';
 import { Language, getTranslation } from '@/utils/i18n';
 import { getUiStrings } from '@/utils/uiLocales';
-import { wmoCodeToCondition, I18N } from '@/utils/weatherUtils';
+import { fetchCurrentWeather, wmoCodeToCondition, I18N } from '@/utils/weatherUtils';
 
 interface CommunityGrowthSuiteProps {
   current: CurrentWeatherResponse;
@@ -118,14 +119,14 @@ function getCompassBearing(lat1: number, lon1: number, lat2: number, lon2: numbe
   const brng = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 
   const dirs = [
-    { arrow: '⬆️', label: 'Utara (N)' },
-    { arrow: '↗️', label: 'Timur Laut (NE)' },
-    { arrow: '➡️', label: 'Timur (E)' },
-    { arrow: '↘️', label: 'Tenggara (SE)' },
-    { arrow: '⬇️', label: 'Selatan (S)' },
-    { arrow: '↙️', label: 'Barat Daya (SW)' },
-    { arrow: '⬅️', label: 'Barat (W)' },
-    { arrow: '↖️', label: 'Barat Laut (NW)' },
+    { arrow: '↑', label: 'N' },
+    { arrow: '↗', label: 'NE' },
+    { arrow: '→', label: 'E' },
+    { arrow: '↘', label: 'SE' },
+    { arrow: '↓', label: 'S' },
+    { arrow: '↙', label: 'SW' },
+    { arrow: '←', label: 'W' },
+    { arrow: '↖', label: 'NW' },
   ];
   return dirs[Math.round(brng / 45) % 8];
 }
@@ -141,9 +142,11 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
 
   // --- TAB 1: CLIMATE TIME MACHINE (#9) ---
   const [decadeData, setDecadeData] = useState<DecadeRecord[]>([]);
+  const [isDecadeFallback, setIsDecadeFallback] = useState<boolean>(false);
   const [isLoadingDecades, setIsLoadingDecades] = useState<boolean>(false);
   const [customDate, setCustomDate] = useState<string>('2000-08-17');
   const [customWeather, setCustomWeather] = useState<CustomDateWeather | null>(null);
+  const [isCustomFallback, setIsCustomFallback] = useState<boolean>(false);
   const [isLoadingCustomDate, setIsLoadingCustomDate] = useState<boolean>(false);
   const [copiedHistory, setCopiedHistory] = useState<boolean>(false);
 
@@ -171,12 +174,69 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
   const [widgetCity, setWidgetCity] = useState<string>(current.name);
   const [widgetTheme, setWidgetTheme] = useState<'dark' | 'gold' | 'light'>('dark');
   const [widgetSize, setWidgetSize] = useState<'pill' | 'card' | 'banner'>('card');
+  const [widgetPreviewData, setWidgetPreviewData] = useState<{
+    city: string;
+    temp: number;
+    desc: string;
+    humidity: number;
+    windSpeed: number;
+    pressure: number;
+    loading: boolean;
+  } | null>(null);
   const [copiedEmbed, setCopiedEmbed] = useState<boolean>(false);
   const [copiedOgUrl, setCopiedOgUrl] = useState<boolean>(false);
 
   useEffect(() => {
     setWidgetCity(current.name);
   }, [current.name]);
+
+  // Live preview fetch when user types a custom city into Widget Builder
+  useEffect(() => {
+    const trimmed = widgetCity.trim();
+    if (!trimmed || trimmed.toLowerCase() === current.name.toLowerCase()) {
+      setWidgetPreviewData(null);
+      return;
+    }
+    let cancelled = false;
+    setWidgetPreviewData((prev) =>
+      prev
+        ? { ...prev, loading: true }
+        : {
+            city: trimmed,
+            temp: Math.round(current.main.temp),
+            desc: current.weather[0]?.description || 'clear sky',
+            humidity: current.main.humidity,
+            windSpeed: current.wind.speed,
+            pressure: current.main.pressure,
+            loading: true,
+          }
+    );
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetchCurrentWeather({ city: trimmed }, unit);
+        if (cancelled) return;
+        setWidgetPreviewData({
+          city: res.name,
+          temp: Math.round(res.main.temp),
+          desc: res.weather[0]?.description || 'clear sky',
+          humidity: res.main.humidity,
+          windSpeed: res.wind.speed,
+          pressure: res.main.pressure,
+          loading: false,
+        });
+      } catch {
+        if (!cancelled) {
+          setWidgetPreviewData((prev) => (prev ? { ...prev, loading: false } : null));
+        }
+      }
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [widgetCity, current.name, current.main.temp, current.main.humidity, current.main.pressure, current.wind.speed, current.weather, unit]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -224,6 +284,7 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
 
         const historicalResults = await Promise.all(requests);
         if (cancelled) return;
+        setIsDecadeFallback(false);
 
         setDecadeData([
           ...historicalResults,
@@ -247,6 +308,7 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
         ]);
       } catch {
         if (cancelled) return;
+        setIsDecadeFallback(true);
         // Deterministic climate trend fallback if offline
         const base = currentTempC - 1.6;
         setDecadeData([
@@ -281,6 +343,7 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
       const d = await res.json();
       if (!d?.daily?.time?.length) throw new Error('No archive record');
 
+      setIsCustomFallback(false);
       setCustomWeather({
         date: customDate,
         tempMeanC: Number(Number(d.daily.temperature_2m_mean[0] ?? currentTempC - 0.8).toFixed(1)),
@@ -291,6 +354,7 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
         weatherCode: Number(d.daily.weather_code[0] ?? 1),
       });
     } catch {
+      setIsCustomFallback(true);
       setCustomWeather({
         date: customDate,
         tempMeanC: Number((currentTempC - 0.9).toFixed(1)),
@@ -555,6 +619,18 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
                     {lang === 'id'
                       ? 'Perbandingan suhu rata-rata harian berdasarkan reanalisis satelit ERA5 (1975–Sekarang).'
                       : 'Daily mean temperature comparison from ERA5 historical reanalysis (1975–Present).'}
+                    {isDecadeFallback && (
+                      <span
+                        style={{
+                          marginLeft: 6,
+                          color: '#fbbf24',
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: '0.68rem',
+                        }}
+                      >
+                        [{lang === 'id' ? 'Estimasi Offline' : 'Offline Estimate'}]
+                      </span>
+                    )}
                   </p>
                 </div>
                 <span
@@ -601,13 +677,13 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
               {climateAnomaly.minRecord && climateAnomaly.maxRecord && (
                 <div className="tm-decade-footer">
                   <span>
-                    ❄️ {lang === 'id' ? 'Terdingin:' : 'Coolest:'}{' '}
+                    {lang === 'id' ? 'Terdingin:' : 'Coolest:'}{' '}
                     <strong>
                       {climateAnomaly.minRecord.year} ({climateAnomaly.minRecord.tempMeanC}°C)
                     </strong>
                   </span>
                   <span>
-                    🔥 {lang === 'id' ? 'Terpanas:' : 'Warmest:'}{' '}
+                    {lang === 'id' ? 'Terpanas:' : 'Warmest:'}{' '}
                     <strong>
                       {climateAnomaly.maxRecord.year} ({climateAnomaly.maxRecord.tempMeanC}°C)
                     </strong>
@@ -661,7 +737,12 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
                   <div className="tm-custom-main">
                     <div>
                       <span className="tm-custom-date-label">
-                        📅 {customWeather.date} • {current.name}
+                        {customWeather.date} &bull; {current.name}
+                        {isCustomFallback
+                          ? lang === 'id'
+                            ? ' (Estimasi Offline)'
+                            : ' (Offline Estimate)'
+                          : ''}
                       </span>
                       <div className="tm-custom-temp-big">
                         {customWeather.tempMeanC}°C{' '}
@@ -680,13 +761,16 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
                       type="button"
                       className="tm-share-fact-btn"
                       onClick={async () => {
-                        const txt = `⏳ Pada tanggal ${customWeather.date} di ${current.name}, suhu rata-rata adalah ${customWeather.tempMeanC}°C (Maks ${customWeather.tempMaxC}°C, Curah hujan ${customWeather.precipMm} mm). Cek cuaca hari lahirmu di ${originUrl}`;
+                        const isIdLang = lang === 'id' || lang === 'ms';
+                        const txt = isIdLang
+                          ? `Pada ${customWeather.date} di ${current.name}, suhu rata-rata ${customWeather.tempMeanC}°C (Maks ${customWeather.tempMaxC}°C, Curah hujan ${customWeather.precipMm} mm). ${originUrl}`
+                          : `On ${customWeather.date} in ${current.name}, mean temp was ${customWeather.tempMeanC}°C (Max ${customWeather.tempMaxC}°C, Precip ${customWeather.precipMm} mm). ${originUrl}`;
                         try {
                           await navigator.clipboard.writeText(txt);
                           setCopiedHistory(true);
                           setTimeout(() => setCopiedHistory(false), 2400);
                           onShowToast?.(
-                            lang === 'id'
+                            isIdLang
                               ? 'Fakta cuaca historis disalin!'
                               : 'Historical weather fact copied!',
                             'success'
@@ -695,21 +779,32 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
                       }}
                     >
                       {copiedHistory ? <Check size={14} /> : <Share2 size={14} />}
-                      <span>{copiedHistory ? 'Tersalin' : lang === 'id' ? 'Bagikan' : 'Share'}</span>
+                      <span>
+                        {copiedHistory
+                          ? lang === 'id' || lang === 'ms'
+                            ? 'Tersalin'
+                            : 'Copied'
+                          : lang === 'id' || lang === 'ms'
+                            ? 'Bagikan'
+                            : 'Share'}
+                      </span>
                     </button>
                   </div>
 
                   <div className="tm-custom-metrics">
-                    <span>
-                      🌧️ {lang === 'id' ? 'Presipitasi:' : 'Precipitation:'}{' '}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <Droplets size={12} color="#38bdf8" aria-hidden="true" />
+                      {lang === 'id' || lang === 'ms' ? 'Presipitasi:' : 'Precipitation:'}{' '}
                       <strong>{customWeather.precipMm} mm</strong>
                     </span>
-                    <span>
-                      💨 {lang === 'id' ? 'Angin Maks:' : 'Max Wind:'}{' '}
-                      <strong>{customWeather.windMaxKmh} km/j</strong>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <Wind size={12} color="#34d399" aria-hidden="true" />
+                      {lang === 'id' || lang === 'ms' ? 'Angin Maks:' : 'Max Wind:'}{' '}
+                      <strong>{customWeather.windMaxKmh} km/h</strong>
                     </span>
-                    <span>
-                      🌡️ {lang === 'id' ? 'Vs Hari Ini:' : 'Vs Today:'}{' '}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <Thermometer size={12} color="#f59e0b" aria-hidden="true" />
+                      {lang === 'id' || lang === 'ms' ? 'Vs Hari Ini:' : 'Vs Today:'}{' '}
                       <strong>
                         {(currentTempC - customWeather.tempMeanC) >= 0 ? '+' : ''}
                         {(currentTempC - customWeather.tempMeanC).toFixed(1)}°C
@@ -731,11 +826,18 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
           <div className="geo-game-header">
             <div className="geo-game-meta">
               <span className="geo-edition-badge">
-                🌍 {isFreePlay ? 'MODE LATIHAN BEBAS' : `TANTANGAN HARIAN #${dayNumber}`}
+                <Compass size={12} style={{ display: 'inline', marginRight: 5, verticalAlign: -1 }} aria-hidden="true" />
+                {isFreePlay
+                  ? lang === 'id' || lang === 'ms'
+                    ? 'MODE LATIHAN BEBAS'
+                    : 'FREE PRACTICE MODE'
+                  : lang === 'id' || lang === 'ms'
+                    ? `TANTANGAN HARIAN #${dayNumber}`
+                    : `DAILY CHALLENGE #${dayNumber}`}
               </span>
               <span className="geo-streak-badge">
-                <Trophy size={13} color="#facc15" />
-                <span>Streak: {streak}🔥</span>
+                <Trophy size={13} color="#facc15" aria-hidden="true" />
+                <span>Streak: {streak}</span>
               </span>
             </div>
 
@@ -746,7 +848,7 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
                 onClick={handleStartNewRound}
               >
                 <RefreshCw size={13} />
-                <span>{lang === 'id' ? 'Kota Misteri Baru' : 'New Mystery City'}</span>
+                <span>{lang === 'id' || lang === 'ms' ? 'Kota Misteri Baru' : 'New Mystery City'}</span>
               </button>
             </div>
           </div>
@@ -757,7 +859,7 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
               <h4 className="geo-card-heading">
                 <HelpCircle size={15} color="#38bdf8" />
                 <span>
-                  {lang === 'id'
+                  {lang === 'id' || lang === 'ms'
                     ? 'Telemetri Live & Petunjuk Kota Misteri'
                     : 'Mystery City Live Telemetry & Clues'}
                 </span>
@@ -767,28 +869,28 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
                 <div className="geo-tel-pill">
                   <Thermometer size={15} color="#f87171" />
                   <div>
-                    <small>{lang === 'id' ? 'Suhu Saat Ini' : 'Current Temp'}</small>
+                    <small>{lang === 'id' || lang === 'ms' ? 'Suhu Saat Ini' : 'Current Temp'}</small>
                     <strong>{mysteryWeather ? `${mysteryWeather.tempC}°C` : '...'}</strong>
                   </div>
                 </div>
                 <div className="geo-tel-pill">
                   <Droplets size={15} color="#38bdf8" />
                   <div>
-                    <small>{lang === 'id' ? 'Kelembapan' : 'Humidity'}</small>
+                    <small>{lang === 'id' || lang === 'ms' ? 'Kelembapan' : 'Humidity'}</small>
                     <strong>{mysteryWeather ? `${mysteryWeather.humidity}%` : '...'}</strong>
                   </div>
                 </div>
                 <div className="geo-tel-pill">
                   <Wind size={15} color="#34d399" />
                   <div>
-                    <small>{lang === 'id' ? 'Angin' : 'Wind'}</small>
-                    <strong>{mysteryWeather ? `${mysteryWeather.windKmh} km/j` : '...'}</strong>
+                    <small>{lang === 'id' || lang === 'ms' ? 'Angin' : 'Wind'}</small>
+                    <strong>{mysteryWeather ? `${mysteryWeather.windKmh} km/h` : '...'}</strong>
                   </div>
                 </div>
                 <div className="geo-tel-pill">
                   <Compass size={15} color="#c084fc" />
                   <div>
-                    <small>{lang === 'id' ? 'Kondisi' : 'Condition'}</small>
+                    <small>{lang === 'id' || lang === 'ms' ? 'Kondisi' : 'Condition'}</small>
                     <strong>{mysteryWeather?.condText || '...'}</strong>
                   </div>
                 </div>
@@ -796,40 +898,54 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
 
               <div className="geo-clue-list">
                 <div className="geo-clue-item unlocked">
-                  <span className="clue-num">Petunjuk 1 (Iklim):</span>
+                  <span className="clue-num">
+                    {lang === 'id' || lang === 'ms' ? 'Petunjuk 1 (Iklim):' : 'Clue 1 (Climate):'}
+                  </span>
                   <span>
-                    Zona <strong>{targetMysteryCity.climateZone}</strong> —{' '}
-                    {lang === 'id' ? targetMysteryCity.factId : targetMysteryCity.factEn}
+                    <strong>{targetMysteryCity.climateZone}</strong> —{' '}
+                    {lang === 'id' || lang === 'ms' ? targetMysteryCity.factId : targetMysteryCity.factEn}
                   </span>
                 </div>
                 <div className={`geo-clue-item ${revealedClues >= 2 || isGameOver ? 'unlocked' : 'locked'}`}>
-                  <span className="clue-num">Petunjuk 2 (Geografi):</span>
+                  <span className="clue-num">
+                    {lang === 'id' || lang === 'ms' ? 'Petunjuk 2 (Geografi):' : 'Clue 2 (Geography):'}
+                  </span>
                   <span>
                     {revealedClues >= 2 || isGameOver
-                      ? `Belahan Bumi ${targetMysteryCity.lat >= 0 ? 'Utara' : 'Selatan'} (Lintang ${Math.abs(targetMysteryCity.lat).toFixed(1)}°) • Zona Waktu ${targetMysteryCity.utcOffset}`
-                      : lang === 'id'
-                        ? '🔒 Terbuka setelah tebakan ke-1'
-                        : '🔒 Unlocks after 1st guess'}
+                      ? lang === 'id' || lang === 'ms'
+                        ? `Belahan Bumi ${targetMysteryCity.lat >= 0 ? 'Utara' : 'Selatan'} (Lintang ${Math.abs(targetMysteryCity.lat).toFixed(1)}°) • ${targetMysteryCity.utcOffset}`
+                        : `${targetMysteryCity.lat >= 0 ? 'Northern' : 'Southern'} Hemisphere (${Math.abs(targetMysteryCity.lat).toFixed(1)}° lat) • ${targetMysteryCity.utcOffset}`
+                      : lang === 'id' || lang === 'ms'
+                        ? 'Terbuka setelah tebakan ke-1'
+                        : 'Unlocks after 1st guess'}
                   </span>
                 </div>
                 <div className={`geo-clue-item ${revealedClues >= 3 || isGameOver ? 'unlocked' : 'locked'}`}>
-                  <span className="clue-num">Petunjuk 3 (Kawasan):</span>
+                  <span className="clue-num">
+                    {lang === 'id' || lang === 'ms' ? 'Petunjuk 3 (Kawasan):' : 'Clue 3 (Region):'}
+                  </span>
                   <span>
                     {revealedClues >= 3 || isGameOver
-                      ? `Terletak di kawasan ${targetMysteryCity.continent} (${targetMysteryCity.country})`
-                      : lang === 'id'
-                        ? '🔒 Terbuka setelah tebakan ke-2'
-                        : '🔒 Unlocks after 2nd guess'}
+                      ? lang === 'id' || lang === 'ms'
+                        ? `Kawasan ${targetMysteryCity.continent} (${targetMysteryCity.country})`
+                        : `Located in ${targetMysteryCity.continent} (${targetMysteryCity.country})`
+                      : lang === 'id' || lang === 'ms'
+                        ? 'Terbuka setelah tebakan ke-2'
+                        : 'Unlocks after 2nd guess'}
                   </span>
                 </div>
                 <div className={`geo-clue-item ${revealedClues >= 4 || isGameOver ? 'unlocked' : 'locked'}`}>
-                  <span className="clue-num">Petunjuk 4 (Inisial):</span>
+                  <span className="clue-num">
+                    {lang === 'id' || lang === 'ms' ? 'Petunjuk 4 (Inisial):' : 'Clue 4 (Initials):'}
+                  </span>
                   <span>
                     {revealedClues >= 4 || isGameOver
-                      ? `Kode Negara [${targetMysteryCity.countryCode}] • Diawali huruf "${targetMysteryCity.name[0]}"`
-                      : lang === 'id'
-                        ? '🔒 Terbuka setelah tebakan ke-3'
-                        : '🔒 Unlocks after 3rd guess'}
+                      ? lang === 'id' || lang === 'ms'
+                        ? `Kode Negara [${targetMysteryCity.countryCode}] • Awalan "${targetMysteryCity.name[0]}"`
+                        : `Country Code [${targetMysteryCity.countryCode}] • Starts with "${targetMysteryCity.name[0]}"`
+                      : lang === 'id' || lang === 'ms'
+                        ? 'Terbuka setelah tebakan ke-3'
+                        : 'Unlocks after 3rd guess'}
                   </span>
                 </div>
               </div>
@@ -990,40 +1106,63 @@ export const CommunityGrowthSuite: React.FC<CommunityGrowthSuiteProps> = ({
                 </div>
               </div>
 
-              {/* Live Visual Mock Preview of the Widget */}
-              <div className={`widget-mock-preview theme-${widgetTheme} size-${widgetSize}`}>
-                <div className="widget-mock-top">
-                  <div>
-                    <strong className="widget-mock-city">{cleanWidgetCity}</strong>
-                    <span className="widget-mock-cond">
-                      {I18N.translate(current.weather[0]?.description || 'clear sky')}
-                    </span>
+              {/* Live Visual Preview of the Widget (fetches custom typed city weather live) */}
+              {(() => {
+                const pvCity = widgetPreviewData?.city || cleanWidgetCity;
+                const pvTemp = widgetPreviewData ? widgetPreviewData.temp : Math.round(current.main.temp);
+                const pvDesc = I18N.translate(
+                  widgetPreviewData?.desc || current.weather[0]?.description || 'clear sky',
+                  lang
+                );
+                const pvHumidity = widgetPreviewData ? widgetPreviewData.humidity : current.main.humidity;
+                const pvWindRaw = widgetPreviewData ? widgetPreviewData.windSpeed : current.wind.speed;
+                const pvWindVal =
+                  unit === 'metric' ? Math.round(pvWindRaw * 3.6) : Math.round(pvWindRaw);
+                const pvWindUnit = unit === 'metric' ? (lang === 'id' || lang === 'ms' ? 'km/j' : 'km/h') : 'mph';
+                const pvPressure = widgetPreviewData ? widgetPreviewData.pressure : current.main.pressure;
+
+                return (
+                  <div className={`widget-mock-preview theme-${widgetTheme} size-${widgetSize}`}>
+                    <div className="widget-mock-top">
+                      <div>
+                        <strong className="widget-mock-city">
+                          {pvCity}
+                          {widgetPreviewData?.loading ? ' ...' : ''}
+                        </strong>
+                        <span className="widget-mock-cond">{pvDesc}</span>
+                      </div>
+                      <div className="widget-mock-temp">
+                        {pvTemp}°{unit === 'metric' ? 'C' : 'F'}
+                      </div>
+                    </div>
+                    {widgetSize !== 'pill' && (
+                      <div className="widget-mock-metrics">
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Droplets size={12} aria-hidden="true" /> {pvHumidity}%
+                        </span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Wind size={12} aria-hidden="true" /> {pvWindVal} {pvWindUnit}
+                        </span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Gauge size={12} aria-hidden="true" /> {pvPressure} hPa
+                        </span>
+                      </div>
+                    )}
+                    <div className="widget-mock-brand">
+                      <span>✦ Powered by WeatherAether</span>
+                      <a
+                        href={embedSrc}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="widget-open-link"
+                      >
+                        <ExternalLink size={11} />{' '}
+                        {lang === 'id' || lang === 'ms' ? 'Buka Endpoint' : 'Open Endpoint'}
+                      </a>
+                    </div>
                   </div>
-                  <div className="widget-mock-temp">
-                    {Math.round(current.main.temp)}°{unit === 'metric' ? 'C' : 'F'}
-                  </div>
-                </div>
-                {widgetSize !== 'pill' && (
-                  <div className="widget-mock-metrics">
-                    <span>💧 {current.main.humidity}%</span>
-                    <span>
-                      💨 {Math.round(unit === 'metric' ? current.wind.speed * 3.6 : current.wind.speed * 1.609)} km/j
-                    </span>
-                    <span>🧭 {current.main.pressure} hPa</span>
-                  </div>
-                )}
-                <div className="widget-mock-brand">
-                  <span>✦ Powered by WeatherAether</span>
-                  <a
-                    href={embedSrc}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="widget-open-link"
-                  >
-                    <ExternalLink size={11} /> Buka Endpoint
-                  </a>
-                </div>
-              </div>
+                );
+              })()}
 
               <div className="widget-code-box">
                 <code>{embedCodeSnippet}</code>

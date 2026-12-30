@@ -142,19 +142,75 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
   // --- TAB 1: DRONE & AVIATION STATE ---
   const [droneProfile, setDroneProfile] = useState<DroneProfileId>('mavic');
   const [upperAir, setUpperAir] = useState<UpperAirTelemetry | null>(null);
+  const [spaceWeather, setSpaceWeather] = useState<{
+    kpIndex: number;
+    stormScale: string;
+    isLive: boolean;
+  }>({ kpIndex: 2.0, stormScale: 'G0', isLive: false });
+
+  // Fetch real NOAA SWPC Planetary Kp-Index via cached server route
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/space-weather')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && typeof data.kpIndex === 'number') {
+          setSpaceWeather({
+            kpIndex: data.kpIndex,
+            stormScale: String(data.stormScale || 'G0'),
+            isLive: Boolean(data.isLive),
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // --- TAB 2: MARINE & TIDE STATE ---
   const [selectedSurfSpot, setSelectedSurfSpot] = useState<string>('active');
   const [marineData, setMarineData] = useState<MarineTelemetry | null>(null);
   const [isMarineLoading, setIsMarineLoading] = useState<boolean>(false);
 
-  // --- TAB 3: TRAVEL & PACKING STATE ---
+  // --- TAB 3: TRAVEL & PACKING STATE (persisted per city in localStorage) ---
   const [tripDuration, setTripDuration] = useState<TripDuration>('medium');
   const [tripStyle, setTripStyle] = useState<TripStyle>('leisure');
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [customItems, setCustomItems] = useState<PackingItem[]>([]);
   const [newItemText, setNewItemText] = useState<string>('');
   const [copiedItinerary, setCopiedItinerary] = useState<boolean>(false);
+
+  const packingStorageKey = `aether_packing_v1_${(current.name || 'default')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')}`;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(packingStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          setCheckedItems(parsed.checked && typeof parsed.checked === 'object' ? parsed.checked : {});
+          setCustomItems(Array.isArray(parsed.custom) ? parsed.custom : []);
+          return;
+        }
+      }
+    } catch {}
+    setCheckedItems({});
+    setCustomItems([]);
+  }, [packingStorageKey]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(
+        packingStorageKey,
+        JSON.stringify({ checked: checkedItems, custom: customItems })
+      );
+    } catch {}
+  }, [packingStorageKey, checkedItems, customItems]);
 
   // --- TAB 4: EARLY WARNING SIREN STATE ---
   const [sirenActive, setSirenActive] = useState<boolean>(false);
@@ -252,7 +308,7 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
       const stationLabel = preset.id === 'active' ? `${current.name} (${current.sys.country})` : `${preset.name}`;
 
       try {
-        const url = `https://marine-api.open-meteo.com/v1/marine?latitude=${targetLat}&longitude=${targetLon}&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period&hourly=wave_height&forecast_days=1`;
+        const url = `https://marine-api.open-meteo.com/v1/marine?latitude=${targetLat}&longitude=${targetLon}&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,sea_surface_temperature&hourly=wave_height&forecast_days=1`;
         const res = await fetch(url, { signal: controller.signal });
         if (!res.ok) throw new Error('Marine API unavailable');
         const data = await res.json();
@@ -271,10 +327,14 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
             ? data.hourly.wave_height.slice(0, 12).map((n: number | null) => Number(n ?? waveH))
             : Array.from({ length: 12 }, () => waveH);
 
-          // Estimate SST based on latitude & air temp
+          // Prefer live Open-Meteo sea_surface_temperature; fall back to latitude-air estimate only if null
+          const rawSst = data?.current?.sea_surface_temperature;
           const absLat = Math.abs(targetLat);
           const baseSst = Math.max(2, Math.min(30, 29 - absLat * 0.42));
-          const sstEst = Number((baseSst * 0.7 + tempC * 0.3).toFixed(1));
+          const sstResolved =
+            rawSst !== null && rawSst !== undefined && Number.isFinite(Number(rawSst))
+              ? Number(Number(rawSst).toFixed(1))
+              : Number((baseSst * 0.7 + tempC * 0.3).toFixed(1));
 
           setMarineData({
             isCoastalData: true,
@@ -284,7 +344,7 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
             waveDirectionDeg: Math.round(waveDir),
             swellHeightM: Number(swellH.toFixed(2)),
             swellPeriodS: Number(swellP.toFixed(1)),
-            sstC: sstEst,
+            sstC: sstResolved,
             hourlyWavesM: hourlyW,
           });
         } else {
@@ -357,13 +417,14 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
     // Standard ISA sea level air density is 1.225 kg/m3
     const propEfficiencyPct = Math.min(108, Math.max(78, Math.round((airDensity / 1.225) * 100)));
 
-    // Deterministic Solar Geomagnetic Kp-Index (0 - 9) based on UTC day/hour phase
-    const utcHour = new Date().getUTCHours();
-    const daySeed = Math.floor(Date.now() / 86400000);
-    const kpIndex = Number(
-      Math.min(6.5, Math.max(1.0, 2.1 + Math.sin(daySeed * 0.7 + utcHour * 0.3) * 1.4)).toFixed(1)
+    // Live NOAA SWPC Geomagnetic Kp-Index (with honest model fallback flag)
+    const kpIndex = spaceWeather.kpIndex;
+    const kpIsLive = spaceWeather.isLive;
+    const kpScale = spaceWeather.stormScale;
+    const gpsSatellites = Math.max(
+      12,
+      Math.min(24, Math.round(21 - kpIndex * 1.15 - (current.clouds.all / 100) * 2))
     );
-    const gpsSatellites = Math.max(12, Math.min(24, Math.round(21 - kpIndex * 1.2 - (current.clouds.all / 100) * 2)));
 
     // Precipitation & visibility checks
     const weatherId = current.weather[0]?.id || 800;
@@ -414,6 +475,8 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
       airDensity,
       propEfficiencyPct,
       kpIndex,
+      kpIsLive,
+      kpScale,
       gpsSatellites,
       visibilityKm,
       isRainingOrStorm,
@@ -421,7 +484,7 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
       status,
       batteryStatus,
     };
-  }, [droneProfile, surfaceWindKmh, surfaceGustKmh, upperAir, current, tempC, lang]);
+  }, [droneProfile, surfaceWindKmh, surfaceGustKmh, upperAir, spaceWeather, current, tempC, lang]);
 
   // ============================================================================
   // MARINE, SURF & HARMONIC TIDE CALCULATIONS (#6)
@@ -1089,10 +1152,27 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
             <div className="adv-telemetry-item">
               <div className="adv-tel-head">
                 <Satellite size={15} color="#38bdf8" />
-                <span>{lang === 'id' ? 'Satelit GNSS & Indeks Kp' : 'GNSS Lock & Kp-Index'}</span>
+                <span>
+                  {lang === 'id' ? 'Indeks Geomagnetik Kp & GNSS' : 'Geomagnetic Kp & GNSS'}
+                </span>
+                <span
+                  style={{
+                    marginLeft: 'auto',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.62rem',
+                    padding: '2px 6px',
+                    borderRadius: 999,
+                    background: droneMetrics.kpIsLive
+                      ? 'rgba(52, 211, 153, 0.16)'
+                      : 'rgba(148, 163, 184, 0.16)',
+                    color: droneMetrics.kpIsLive ? '#34d399' : '#94a3b8',
+                  }}
+                >
+                  {droneMetrics.kpIsLive ? `NOAA ${droneMetrics.kpScale}` : 'ESTIMASI'}
+                </span>
               </div>
               <div className="adv-tel-value">
-                {droneMetrics.gpsSatellites} Satelit <small>(Kp {droneMetrics.kpIndex})</small>
+                Kp {droneMetrics.kpIndex} <small>(~{droneMetrics.gpsSatellites} GNSS est.)</small>
               </div>
               <p className="adv-tel-desc">
                 {droneMetrics.kpIndex < 4
@@ -1224,18 +1304,19 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
               <div>
                 <h4 className="marine-hydro-title">
                   {lang === 'id'
-                    ? 'Hidrograf Pasang Surut Harmonik 24 Jam & Tinggi Gelombang'
-                    : '24-Hour Harmonic Tide Hydrograph & Wave Swell'}
+                    ? 'Model Pasang Surut Astronomi 24 Jam & Tinggi Gelombang'
+                    : '24-Hour Astronomical Tide Model & Wave Swell'}
                 </h4>
                 <p className="marine-hydro-sub">
-                  {tideAnalytics.springNeapLabel} •{' '}
+                  {tideAnalytics.springNeapLabel} &bull;{' '}
                   {tideAnalytics.isRising
                     ? lang === 'id'
-                      ? '🌊 Air Sedang Pasang Naik (Rising Tide)'
-                      : '🌊 Rising Tide (Flood)'
+                      ? 'Pasang Naik (Rising Tide)'
+                      : 'Rising Tide (Flood)'
                     : lang === 'id'
-                      ? '📉 Air Sedang Surut (Falling Ebb Tide)'
-                      : '📉 Falling Tide (Ebb)'}
+                      ? 'Surut Turun (Falling Ebb Tide)'
+                      : 'Falling Tide (Ebb)'}{' '}
+                  &bull; {lang === 'id' ? 'Estimasi Harmonik M2/S2' : 'Harmonic M2/S2 Estimate'}
                 </p>
               </div>
               <div className="marine-tide-badges">
@@ -1485,8 +1566,17 @@ export const AdvancedAtmosphericSuite: React.FC<AdvancedAtmosphericSuiteProps> =
               return (
                 <div
                   key={item.id}
+                  role="checkbox"
+                  aria-checked={isChecked}
+                  tabIndex={0}
                   className={`travel-check-card ${isChecked ? 'checked' : ''}`}
                   onClick={() => toggleCheckItem(item.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      toggleCheckItem(item.id);
+                    }
+                  }}
                 >
                   <div className="travel-check-icon">
                     {isChecked ? (

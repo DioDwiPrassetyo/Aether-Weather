@@ -1,5 +1,5 @@
-import { FavoriteLocation, UnitType } from '@/types/weather';
-import { wmoCodeToCondition } from '@/utils/weatherUtils';
+import { FavoriteLocation, UnitType } from '../types/weather';
+import { wmoCodeToCondition } from './weatherUtils';
 
 /* ==========================================================================
    1. 15-MINUTE RAIN NOWCAST (OPEN-METEO MINUTELY_15)
@@ -745,6 +745,68 @@ export async function fetchWatchlistWeather(
         description: cond.description,
         isNight,
         localTime,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+/* ==========================================================================
+   6. REAL 7-DAY DAILY FORECAST (OPEN-METEO DAILY TELEMETRY)
+   ========================================================================== */
+
+export interface Daily7DayItem {
+  dateStr: string;
+  weatherId: number;
+  description: string;
+  tempMin: number;
+  tempMax: number;
+  pop: number;
+  precipMm: number;
+  uvMax: number;
+  windMax: number;
+  sunrise: string;
+  sunset: string;
+}
+
+export async function fetchDaily7DayForecast(
+  lat: number,
+  lon: number,
+  unit: UnitType,
+  signal?: AbortSignal
+): Promise<Daily7DayItem[]> {
+  try {
+    const tempUnit = unit === 'imperial' ? 'fahrenheit' : 'celsius';
+    const windUnit = unit === 'imperial' ? 'mph' : 'kmh';
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,uv_index_max,wind_speed_10m_max,sunrise,sunset&forecast_days=7&timezone=auto&temperature_unit=${tempUnit}&wind_speed_unit=${windUnit}`;
+    const res = await fetch(url, { signal });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const daily = data?.daily;
+    if (!daily || !Array.isArray(daily.time) || daily.time.length === 0) return [];
+
+    const extractClock = (iso?: string) => {
+      if (!iso || typeof iso !== 'string') return '--:--';
+      const idx = iso.indexOf('T');
+      return idx >= 0 ? iso.slice(idx + 1, idx + 6) : '--:--';
+    };
+
+    return daily.time.slice(0, 7).map((dateStr: string, i: number) => {
+      const code = Number(daily.weather_code?.[i] ?? 0);
+      const cond = wmoCodeToCondition(code, false);
+      return {
+        dateStr,
+        weatherId: cond.id,
+        description: cond.description,
+        tempMin: Math.round(Number(daily.temperature_2m_min?.[i] ?? 22)),
+        tempMax: Math.round(Number(daily.temperature_2m_max?.[i] ?? 30)),
+        pop: Math.round(Number(daily.precipitation_probability_max?.[i] ?? 0)),
+        precipMm: Number(Number(daily.precipitation_sum?.[i] ?? 0).toFixed(1)),
+        uvMax: Number(Number(daily.uv_index_max?.[i] ?? 0).toFixed(1)),
+        windMax: Math.round(Number(daily.wind_speed_10m_max?.[i] ?? 0)),
+        sunrise: extractClock(daily.sunrise?.[i]),
+        sunset: extractClock(daily.sunset?.[i]),
       };
     });
   } catch {

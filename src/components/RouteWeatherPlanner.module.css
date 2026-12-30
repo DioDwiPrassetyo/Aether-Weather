@@ -35,7 +35,7 @@
 
 .formGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: 1fr auto 1fr auto;
   gap: 10px;
   align-items: end;
 }
@@ -299,4 +299,41 @@
   .timeline {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+:global(html[data-appearance="light"]) .title,
+:global(html[data-appearance="light"]) .segTemp,
+:global(html[data-appearance="light"]) .input {
+  color: #0f172a;
+}
+
+:global(html[data-appearance="light"]) .subtitle,
+:global(html[data-appearance="light"]) .label,
+:global(html[data-appearance="light"]) .segCond,
+:global(html[data-appearance="light"]) .segMeta {
+  color: #475569;
+}
+
+:global(html[data-appearance="light"]) .input {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+:global(html[data-appearance="light"]) .submitBtn {
+  background: rgba(2, 132, 199, 0.14);
+  border-color: rgba(2, 132, 199, 0.4);
+  color: #0369a1;
+}
+
+:global(html[data-appearance="light"]) .chipBtn,
+:global(html[data-appearance="light"]) .segmentCard {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #1e293b;
+}
+
+:global(html[data-appearance="light"]) .chipActive {
+  background: rgba(2, 132, 199, 0.14);
+  border-color: rgba(2, 132, 199, 0.4);
+  color: #0369a1;
 }

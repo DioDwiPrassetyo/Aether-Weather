@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Layers } from 'lucide-react';
 import { UnitType } from '@/types/weather';
 import { Language } from '@/utils/i18n';
@@ -12,17 +12,56 @@ interface MultiModelEnsembleCardProps {
   ensemble: EnsembleForecastResult | null;
   unit: UnitType;
   lang: Language;
+  isLoading?: boolean;
 }
 
 export const MultiModelEnsembleCard: React.FC<MultiModelEnsembleCardProps> = ({
   ensemble,
   unit,
   lang,
+  isLoading = false,
 }) => {
   const [hiddenModels, setHiddenModels] = useState<Record<string, boolean>>({});
-  if (!ensemble || ensemble.models.length === 0) return null;
-
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const ui = getUiStrings(lang);
+
+  if (!ensemble || ensemble.models.length === 0) {
+    return (
+      <section
+        className={`glass-card surface-level-2 ${styles.card}`}
+        aria-label={ui.ensembleTitle}
+        aria-busy={isLoading}
+      >
+        <div className={styles.header}>
+          <div className={styles.titleWrap}>
+            <div className={styles.titleRow}>
+              <Layers size={16} color="#38bdf8" aria-hidden="true" />
+              <h3 className={styles.title}>{ui.ensembleTitle}</h3>
+            </div>
+            <p className={styles.subtitle}>
+              {isLoading
+                ? lang === 'id' || lang === 'ms'
+                  ? 'Memuat konsensus ECMWF, GFS, ICON & JMA...'
+                  : 'Loading ECMWF, GFS, ICON & JMA consensus...'
+                : ui.ensembleSubtitle}
+            </p>
+          </div>
+          <div className={`${styles.confidenceBox} ${styles.skelBox}`} />
+        </div>
+        <div className={styles.summaryStrip}>
+          <div className={`${styles.summaryPill} ${styles.skelBar}`} />
+          <div className={`${styles.summaryPill} ${styles.skelBar}`} />
+        </div>
+        <div className={`${styles.chartContainer} ${styles.skelChart}`} />
+        <div className={styles.skelRows}>
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className={styles.skelRow} />
+          ))}
+        </div>
+      </section>
+    );
+  }
   const unitSym = unit === 'metric' ? '°C' : '°F';
 
   const visibleModels = ensemble.models.filter((m) => !hiddenModels[m.id]);
@@ -34,17 +73,39 @@ export const MultiModelEnsembleCard: React.FC<MultiModelEnsembleCardProps> = ({
   const span = Math.max(2, maxVal - minVal);
 
   const svgW = 540;
-  const svgH = 148;
-  const padL = 32;
-  const padR = 10;
-  const padT = 12;
-  const padB = 24;
+  const svgH = 156;
+  const padL = 34;
+  const padR = 12;
+  const padT = 14;
+  const padB = 26;
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
   const n = Math.max(2, ensemble.hours.length);
 
   const xAt = (i: number) => padL + (i / (n - 1)) * plotW;
   const yAt = (v: number) => padT + (1 - (v - minVal) / span) * plotH;
+
+  const updateHoverFromClientX = (clientX: number) => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const relX = ((clientX - rect.left) / Math.max(1, rect.width)) * svgW;
+    const ratio = (relX - padL) / Math.max(1, plotW);
+    const idx = Math.max(0, Math.min(n - 1, Math.round(ratio * (n - 1))));
+    setHoverIdx(idx);
+  };
+
+  const handleSvgKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setHoverIdx((prev) => (prev === null ? 0 : Math.min(n - 1, prev + 1)));
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setHoverIdx((prev) => (prev === null ? n - 1 : Math.max(0, prev - 1)));
+    } else if (e.key === 'Escape') {
+      setHoverIdx(null);
+    }
+  };
 
   const confClass =
     ensemble.confidenceScore >= 82
@@ -123,11 +184,20 @@ export const MultiModelEnsembleCard: React.FC<MultiModelEnsembleCardProps> = ({
 
       <div className={styles.chartContainer}>
         <svg
+          ref={svgRef}
           className={styles.chartSvg}
           viewBox={`0 0 ${svgW} ${svgH}`}
-          preserveAspectRatio="none"
+          preserveAspectRatio="xMidYMid meet"
           role="img"
+          tabIndex={0}
           aria-label={ui.ensembleTitle}
+          onMouseMove={(e) => updateHoverFromClientX(e.clientX)}
+          onMouseLeave={() => setHoverIdx(null)}
+          onTouchMove={(e) => {
+            if (e.touches[0]) updateHoverFromClientX(e.touches[0].clientX);
+          }}
+          onTouchEnd={() => setHoverIdx(null)}
+          onKeyDown={handleSvgKeyDown}
         >
           {[0, 0.5, 1].map((frac) => {
             const y = padT + frac * plotH;
@@ -139,14 +209,14 @@ export const MultiModelEnsembleCard: React.FC<MultiModelEnsembleCardProps> = ({
                   y1={y}
                   x2={svgW - padR}
                   y2={y}
-                  stroke="rgba(255,255,255,0.07)"
+                  stroke="rgba(148,163,184,0.18)"
                   strokeDasharray="3 4"
                 />
                 <text
                   x={padL - 6}
                   y={y + 3}
                   textAnchor="end"
-                  fill="#64748b"
+                  fill="#94a3b8"
                   fontSize="10"
                   fontFamily="var(--font-mono)"
                 >
@@ -179,15 +249,45 @@ export const MultiModelEnsembleCard: React.FC<MultiModelEnsembleCardProps> = ({
             );
           })}
 
+          {hoverIdx !== null && (
+            <g>
+              <line
+                x1={xAt(hoverIdx)}
+                y1={padT}
+                x2={xAt(hoverIdx)}
+                y2={svgH - padB}
+                stroke="rgba(56, 189, 248, 0.65)"
+                strokeWidth="1.2"
+                strokeDasharray="3 3"
+              />
+              {ensemble.models.map((m) => {
+                if (hiddenModels[m.id]) return null;
+                const val = m.temps[hoverIdx];
+                if (val === null || val === undefined) return null;
+                return (
+                  <circle
+                    key={m.id}
+                    cx={xAt(hoverIdx)}
+                    cy={yAt(val)}
+                    r="3.8"
+                    fill={m.color}
+                    stroke="#070b14"
+                    strokeWidth="1.5"
+                  />
+                );
+              })}
+            </g>
+          )}
+
           {[0, 6, 12, 18, n - 1].map((idx) => {
             if (!ensemble.hours[idx]) return null;
             return (
               <text
                 key={idx}
                 x={xAt(idx)}
-                y={svgH - 4}
+                y={svgH - 6}
                 textAnchor={idx === 0 ? 'start' : idx === n - 1 ? 'end' : 'middle'}
-                fill="#64748b"
+                fill="#94a3b8"
                 fontSize="10"
                 fontFamily="var(--font-mono)"
               >
@@ -196,6 +296,29 @@ export const MultiModelEnsembleCard: React.FC<MultiModelEnsembleCardProps> = ({
             );
           })}
         </svg>
+
+        {hoverIdx !== null && (
+          <div className={styles.hoverStrip} role="status" aria-live="polite">
+            <span className={styles.hoverTime}>{ensemble.hours[hoverIdx] || '--:--'}</span>
+            <div className={styles.hoverValues}>
+              {ensemble.models.map((m) => {
+                if (hiddenModels[m.id]) return null;
+                const val = m.temps[hoverIdx];
+                if (val === null || val === undefined) return null;
+                return (
+                  <span key={m.id} className={styles.hoverItem}>
+                    <span className={styles.legendDot} style={{ background: m.color }} />
+                    <span>{m.name}:</span>
+                    <strong>
+                      {Math.round(val)}
+                      {unitSym}
+                    </strong>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className={styles.tableWrap}>

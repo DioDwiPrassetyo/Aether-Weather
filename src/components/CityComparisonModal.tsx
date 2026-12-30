@@ -30,11 +30,13 @@ import {
   getCardinalDirection,
 } from '@/utils/weatherUtils';
 import { WeatherHeroArt } from './WeatherIcons';
+import { useModalA11y } from '@/hooks/useModalA11y';
 
 interface CityComparisonModalProps {
   isOpen: boolean;
   onClose: () => void;
   primaryWeather: CurrentWeatherResponse;
+  initialCompareCity?: string | null;
   unit: UnitType;
   lang?: Language;
   onApplyCity: (cityName: string) => void;
@@ -46,6 +48,7 @@ export const CityComparisonModal: React.FC<CityComparisonModalProps> = ({
   isOpen,
   onClose,
   primaryWeather,
+  initialCompareCity = null,
   unit,
   lang = 'id',
   onApplyCity,
@@ -60,9 +63,13 @@ export const CityComparisonModal: React.FC<CityComparisonModalProps> = ({
   const [city2Pollution, setCity2Pollution] = useState<AirPollutionResponse | null>(null);
   const [city1Pollution, setCity1Pollution] = useState<AirPollutionResponse | null>(null);
   const [isLoadingCity2, setIsLoadingCity2] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
   const searchControllerRef = useRef<AbortController | null>(null);
   const searchRequestRef = useRef(0);
+  const isId = lang === 'id' || lang === 'ms';
+
+  useModalA11y({ isOpen, onClose, containerRef: dialogRef });
 
   useEffect(() => {
     return () => {
@@ -71,28 +78,25 @@ export const CityComparisonModal: React.FC<CityComparisonModalProps> = ({
     };
   }, []);
 
-  // Fetch City 1 pollution on open
+  // Fetch City 1 pollution on open and load requested comparison city if passed
   useEffect(() => {
     if (isOpen && primaryWeather) {
       fetchAirPollutionData(primaryWeather.coord.lat, primaryWeather.coord.lon).then((data) => {
         setCity1Pollution(data);
       });
-      // Default City 2 to Tokyo or another preset if not loaded yet
-      if (!city2Weather) {
-        loadCity2Data('Tokyo');
+      if (
+        initialCompareCity &&
+        initialCompareCity.toLowerCase() !== city2Weather?.name?.toLowerCase()
+      ) {
+        void loadCity2Data(initialCompareCity);
+      } else if (!city2Weather) {
+        const fallbackCity =
+          primaryWeather.name.toLowerCase() === 'tokyo' ? 'Singapore' : 'Tokyo';
+        void loadCity2Data(fallbackCity);
       }
     }
-  }, [isOpen, primaryWeather]);
-
-  // Close on Escape
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, primaryWeather, initialCompareCity]);
 
   const loadCity2Data = async (cityName: string) => {
     setIsLoadingCity2(true);
@@ -185,8 +189,12 @@ export const CityComparisonModal: React.FC<CityComparisonModalProps> = ({
     : 0;
   const tzText =
     tzDiffHours === 0
-      ? 'Zona waktu sama'
-      : `${Math.abs(tzDiffHours)} jam ${tzDiffHours > 0 ? 'lebih cepat' : 'lebih lambat'}`;
+      ? isId
+        ? 'Zona waktu sama'
+        : 'Same time zone'
+      : isId
+        ? `${Math.abs(tzDiffHours)} jam ${tzDiffHours > 0 ? 'lebih cepat' : 'lebih lambat'}`
+        : `${Math.abs(tzDiffHours)}h ${tzDiffHours > 0 ? 'ahead' : 'behind'}`;
 
   const c1Speed =
     unit === 'metric'
@@ -204,6 +212,7 @@ export const CityComparisonModal: React.FC<CityComparisonModalProps> = ({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
+        ref={dialogRef}
         className="glass-card modal-container comparison-modal"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
@@ -243,17 +252,21 @@ export const CityComparisonModal: React.FC<CityComparisonModalProps> = ({
               aria-expanded={showSuggestions}
             />
             {showSuggestions && suggestions.length > 0 && (
-              <div className="autocomplete-list compare-autocomplete">
+              <div className="autocomplete-list compare-autocomplete" role="listbox">
                 {suggestions.map((c, i) => (
-                  <div
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={false}
                     key={`${c.lat}-${c.lon}-${i}`}
                     className="autocomplete-item"
+                    style={{ width: '100%', background: 'transparent', border: 'none', textAlign: 'left', color: 'inherit' }}
                     onClick={() => loadCity2Data(c.name)}
                   >
                     <span>
                       {c.name}, {c.country}
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
@@ -278,12 +291,25 @@ export const CityComparisonModal: React.FC<CityComparisonModalProps> = ({
           </div>
         </div>
 
-        {/* Dynamic Verdict Banner */}
+        {/* Dynamic Verdict Banner + Head-to-Head Metric Summary */}
         {city2Weather && (
-          <div className="compare-verdict-banner">
+          <div className="compare-verdict-banner" style={{ flexWrap: 'wrap', gap: 10 }}>
             <Sparkles size={16} color="#facc15" />
             <span>{comparisonVerdict}</span>
             <span className="tz-badge">{tzText}</span>
+            <span className="tz-badge" style={{ marginLeft: 'auto' }}>
+              {c1Aqi < c2Aqi
+                ? isId
+                  ? `Udara lebih bersih: ${primaryWeather.name}`
+                  : `Cleaner air: ${primaryWeather.name}`
+                : c2Aqi < c1Aqi
+                  ? isId
+                    ? `Udara lebih bersih: ${city2Weather.name}`
+                    : `Cleaner air: ${city2Weather.name}`
+                  : isId
+                    ? 'AQI setara'
+                    : 'Equal AQI'}
+            </span>
           </div>
         )}
         {city2Error && (
@@ -354,7 +380,7 @@ export const CityComparisonModal: React.FC<CityComparisonModalProps> = ({
             <div className="compare-card-badge">{t.city2Label}</div>
             {isLoadingCity2 ? (
               <div className="compare-loading">
-                <p>Memuat cuaca pembanding...</p>
+                <p>{isId ? 'Memuat cuaca pembanding...' : 'Loading comparison weather...'}</p>
               </div>
             ) : city2Weather ? (
               <>
@@ -410,19 +436,25 @@ export const CityComparisonModal: React.FC<CityComparisonModalProps> = ({
                 </div>
 
                 <button
+                  type="button"
                   className="apply-compare-btn"
                   onClick={() => {
                     onApplyCity(city2Weather.name);
                     onClose();
                   }}
-                  title="Jadikan kota ini sebagai tampilan cuaca utama"
+                  title={
+                    isId
+                      ? 'Jadikan kota ini sebagai tampilan cuaca utama'
+                      : 'Switch main dashboard to this city'
+                  }
                 >
-                  <ExternalLink size={14} /> Tampilkan {city2Weather.name}
+                  <ExternalLink size={14} />{' '}
+                  {isId ? `Tampilkan ${city2Weather.name}` : `Switch to ${city2Weather.name}`}
                 </button>
               </>
             ) : (
               <div className="compare-empty">
-                <p>Cari kota pembanding di atas</p>
+                <p>{isId ? 'Cari kota pembanding di atas' : 'Search a comparison city above'}</p>
               </div>
             )}
           </div>

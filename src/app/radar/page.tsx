@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { WeatherDashboardClient } from '@/components/WeatherDashboardClient';
 
 export const metadata: Metadata = {
   title: 'Peta Radar Doppler Live & Jendela Aktivitas 24 Jam — WeatherAether',
@@ -8,6 +7,6 @@ export const metadata: Metadata = {
 };
 
 export default function RadarPage() {
-  return <WeatherDashboardClient section="radar" />;
+  return null;
 }
 
